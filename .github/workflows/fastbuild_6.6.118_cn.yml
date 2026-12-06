@@ -794,7 +794,7 @@ jobs:
           2. 刷写方式：管理器内置「刷入 AnyKernel 包」功能，或 [HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher/releases)；只刷当前槽位 boot，刷后不自动重启。
           3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
           4. 本内核与 ColorOS 17（6.6.118）配套；ColorOS 16 时代（6.6.89）或国际版 SKU 的内核包与国行 17 系统不匹配，勿混刷。
-          5. 刷后若模块被批量禁用，属救援机制正常行为；请**逐个分批重新启用**模块，并检查 `/data/adb/service.d/` 下脚本权限（救援会改成 644，需 `chmod +x` 恢复自启）。
+          5. 刷后模块逐个分批重新启用
           6. KernelSU 新版管理器需配合元模块（如 hybrid mount、meta overlayfs、mountify 等）才能正常挂载涉及系统的模块。
 
           #### ⚠️ 刷写内核有风险，刷前务必备份 boot 等关键分区，刷写后果自负。
