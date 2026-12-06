@@ -772,6 +772,8 @@ jobs:
           - 适用机型: 一加 13（PJZ110，骁龙 8 Elite / SM8750，ColorOS 17 国行）
           - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（PJZ110_16.0.9.401 CN01 同步）
           - KSU 分支: ${{ env.KSU_TYPENAME }}
+          - KSU 版本码: ${{ needs.build.outputs.ksuver }}
+          - 配套管理器: 请使用版本码同为 ${{ needs.build.outputs.ksuver }} 的 BakaSU Manager APK（取自 BakaSU 最近一次成功 CI）；更新管理器后若提示版本不匹配，刷最新 release 或降级到本标注版本
           - susfs 支持: ${{ github.event.inputs.susfs_enable }}
           - KPM 支持（KPatch-Next 修补）: ${{ github.event.inputs.kpm_enable }}
           - LZ4 支持: ${{ github.event.inputs.lz4_enable }}

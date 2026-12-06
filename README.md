@@ -58,6 +58,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 2. 刷写：BakaSU 管理器「安装 → 刷写 AnyKernel3」选择 zip，或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
 3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
 4. 刷后：确认开机、root/zygisk/KP-N 正常后，模块**逐个分批重新启用**
+5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 同一次构建 CI）。更新管理器后若提示版本不匹配，刷最新 release，或将管理器降级到 release 标注的配套版本
 
 ## 本机实测记录
 
