@@ -790,8 +790,8 @@ jobs:
           - KernelSU 原版: https://github.com/tiann/KernelSU/releases
 
           ### 🔧 刷写须知（本构建线的固定流程）
-          1. **刷写前务必先备份当前 boot**（本构建线强制要求）：用管理器或 KernelFlasher 备份当前槽位 boot 分区并保存到手机之外。
-          2. 刷写方式：管理器内置「刷入 AnyKernel 包」功能，或 [HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher/releases)；只刷当前槽位 boot，刷后不自动重启。
+          1. **刷写前务必先备份当前 boot**：先备份当前槽位 boot 分区并异地保存。
+          2. 刷写方式：管理器「安装 → 刷写 AnyKernel3」，或 [HorizonKernelFlasher](https://github.com/libxzr/HorizonKernelFlasher/releases)；只刷当前槽位 boot，刷后不自动重启。
           3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
           4. 本内核与 ColorOS 17（6.6.118）配套；ColorOS 16 时代（6.6.89）或国际版 SKU 的内核包与国行 17 系统不匹配，勿混刷。
           5. 刷后模块逐个分批重新启用

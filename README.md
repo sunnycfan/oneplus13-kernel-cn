@@ -54,17 +54,11 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ## 刷写固定流程
 
-1. **刷前必备份**：备份当前槽位 boot 并上传异地校验（本线强制要求，云端标记 ≤6h）
-2. 刷写：管理器内置「刷入 AnyKernel 包」或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
+1. **刷前必备份**：备份当前槽位 boot 并异地保存
+2. 刷写：BakaSU 管理器「安装 → 刷写 AnyKernel3」选择 zip，或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
 3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
 4. 刷后：确认开机、root/zygisk/KP-N 正常后，模块**逐个分批重新启用**
 
 ## 本机实测记录
 
 - 2026-12-05：ColorOS 17（PJZ110_17.0.0.103 F.07）刷入本线构建（BakaSU 35304），开机正常，root / zygisk 注入 / KPatch-Next / 模块挂载全部正常。
-
-## 重要教训（勿踩）
-
-- **ColorOS 17 必须用 6.6.118 线**：16 时代的 6.6.89 内核包与 17 的 vendor 模块 vermagic 不匹配，刷后启动异常、模块被批量禁用。
-- **必须用国行源码**：国际版 SKU 内核包在国行 PJZ110 上会出现 zygote SELinux 拒绝、反复重启。
-- **系统 OTA 前先确认官方源码已公布**：OTA 换内核版本后旧包必然不匹配，等官方源码同步、重建后再刷。
