@@ -12,7 +12,7 @@
 | 控制仓 | 本仓 `sunnycfan/oneplus13-kernel-cn` | 工作流 + 补丁 + 工具，唯一的构建入口 |
 | 内核源码 | `sunnycfan/android_kernel_common_oneplus_sm8750` | OnePlusOSS 官方 fork，国行分支 `oneplus/sm8750_b_16.0.0_oneplus_13`（PJZ110_16.0.9.401 CN01 同步） |
 | 工具链 | `sunnycfan/sm8750-toolchain` | Android 官方 clang r510928 + build-tools（Release `LLVM-Clang18-r510928`） |
-| KSU | `Baka-SU/BakaSU` | 构建时拉取 main（BakaSU 35304 线） |
+| KSU | `Baka-SU/BakaSU` | 构建时拉取 main |
 | susfs | `sunnycfan/susfs4oki` | 自建 fork，分支 `oki-android15-6.6` |
 | 打包 | `sunnycfan/AnyKernel3` | 自建 fork |
 | 基带保护 | `sunnycfan/Baseband-guard` | 自建 fork |
