@@ -387,6 +387,10 @@ jobs:
             if [[ "${{ github.event.inputs.bbr_enable }}" == "default" ]]; then
               echo "正在将BBR设为默认拥塞控制算法..."
               echo "CONFIG_DEFAULT_TCP_CONG=bbr" >> ./common/arch/arm64/configs/gki_defconfig
+              # 默认拥塞控制由 choice 符号控制（net/ipv4/Kconfig: Default TCP congestion control），
+              # 只写 DEFAULT_TCP_CONG 字符串会被 choice 默认值 DEFAULT_CUBIC 覆盖，必须同时切换 choice
+              echo "CONFIG_DEFAULT_BBR=y" >> ./common/arch/arm64/configs/gki_defconfig
+              echo "# CONFIG_DEFAULT_CUBIC is not set" >> ./common/arch/arm64/configs/gki_defconfig
             else
               echo "CONFIG_DEFAULT_TCP_CONG=cubic" >> ./common/arch/arm64/configs/gki_defconfig
             fi
