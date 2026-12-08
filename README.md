@@ -47,7 +47,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 1. ZIP 注释：Author/Repo/Run ID/Commit 与构建一致，11 项参数与锁定基线一致
 2. Image 内核版本串 = `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k`（与国行 vendor 模块 vermagic 一致）
-3. BakaSU 版本串（如 `v4.2.0-rc3-8b98ae91@BakaSU`）
+3. BakaSU 版本串（`v4.2.0-rc3-<commit>@BakaSU`，以构建日志为准）
 4. `anykernel.sh` 中 `BLOCK=boot`（只刷 boot 分区）
 5. KPM=true 时顶层 `kpn.zip` 存在且可解压
 
@@ -56,8 +56,8 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 1. **刷前必备份**：备份当前槽位 boot 并异地保存
 2. 刷写：BakaSU 管理器「安装 → 刷写 AnyKernel3」选择 zip，或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
 3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
-4. 刷后：确认开机、root/zygisk/KP-N 正常后，模块**逐个分批重新启用**
-5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 同一次构建 CI）。更新管理器后若提示版本不匹配，刷最新 release，或将管理器降级到 release 标注的配套版本
+4. 刷后：确认开机、root/zygisk/KP-N 正常
+5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 同一次构建 CI）
 
 ## 本机实测记录
 
