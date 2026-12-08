@@ -55,11 +55,6 @@ on:
         required: true
         type: boolean
         default: 'false'
-      adios_enable:
-        description: '是否启用ADIOS IO调度器支持(提升IO读写性能)'
-        required: true
-        type: boolean
-        default: 'true'
       baseband_guard:
         description: '是否开启内核级基带保护(阻止一切对非用户分区的写入，有效防止格机)'
         required: true
@@ -444,14 +439,6 @@ jobs:
             fi
           fi
 
-      - name: 启用ADIOS IO调度器
-        if: inputs.adios_enable
-        run: |
-          echo "正在启用ADIOS IO调度器(将截止时间优先调度算法与基于自主学习的自适应延迟控制算法相结合, 降低I/O延迟)…"
-          cd kernel_workspace
-          echo "CONFIG_MQ_IOSCHED_ADIOS=y" >> ./common/arch/arm64/configs/gki_defconfig
-          echo "CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y" >> ./common/arch/arm64/configs/gki_defconfig
-
       - name: 启用内核级基带保护
         if: inputs.baseband_guard
         run: |
@@ -643,7 +630,6 @@ jobs:
           if [[ "${{ github.event.inputs.bbr_enable }}" == "default" ]]; then BBR_STR="default"; fi
           echo "BBR: $BBR_STR" >> ./ak3.log
           echo "Droidspaces: ${{ github.event.inputs.droidspaces_enable }}" >> ./ak3.log
-          echo "ADIOS: ${{ github.event.inputs.adios_enable }}" >> ./ak3.log
           echo "BBG: ${{ github.event.inputs.baseband_guard }}" >> ./ak3.log
           zip -z ../$AK3_NAME < ./ak3.log
 
@@ -728,7 +714,6 @@ jobs:
           - 网络功能增强: ${{ github.event.inputs.better_net }}
           - BBR 拥塞控制: ${{ github.event.inputs.bbr_enable == 'false' && 'false' || (github.event.inputs.bbr_enable == 'default' && 'default（替代 CUBIC）') || '已加入（默认 CUBIC）' }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
-          - ADIOS IO 调度器: ${{ github.event.inputs.adios_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
 
           ### 📦 配套管理器（按需安装）
