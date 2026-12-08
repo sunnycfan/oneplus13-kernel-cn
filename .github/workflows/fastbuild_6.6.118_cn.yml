@@ -639,7 +639,11 @@ jobs:
           echo "susfs: ${{ github.event.inputs.susfs_enable }}" >> ./ak3.log
           echo "KPM: ${{ github.event.inputs.kpm_enable }}" >> ./ak3.log
           echo "IPset: ${{ github.event.inputs.better_net }}" >> ./ak3.log
-          echo "BBR&Brutal: ${{ github.event.inputs.bbr_enable }}" >> ./ak3.log
+          BBR_STR="false"; BRUTAL_STR="false"
+          if [[ "${{ github.event.inputs.bbr_enable }}" == "true" ]]; then BBR_STR="已加入(默认CUBIC)"; BRUTAL_STR="已加入(未默认)"; fi
+          if [[ "${{ github.event.inputs.bbr_enable }}" == "default" ]]; then BBR_STR="default"; BRUTAL_STR="已加入(未默认)"; fi
+          echo "BBR: $BBR_STR" >> ./ak3.log
+          echo "Brutal: $BRUTAL_STR" >> ./ak3.log
           echo "Droidspaces: ${{ github.event.inputs.droidspaces_enable }}" >> ./ak3.log
           echo "ADIOS: ${{ github.event.inputs.adios_enable }}" >> ./ak3.log
           echo "BBG: ${{ github.event.inputs.baseband_guard }}" >> ./ak3.log
@@ -724,7 +728,8 @@ jobs:
           - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（KPatch-Next 修补）: ${{ github.event.inputs.kpm_enable }}
           - 网络功能增强: ${{ github.event.inputs.better_net }}
-          - BBR/Brutal 拥塞控制: ${{ github.event.inputs.bbr_enable }}
+          - BBR 拥塞控制: ${{ github.event.inputs.bbr_enable == 'false' && 'false' || (github.event.inputs.bbr_enable == 'default' && 'default（设为默认，替代 CUBIC）') || '已加入（默认 CUBIC）' }}
+          - Brutal 拥塞控制: ${{ github.event.inputs.bbr_enable == 'false' && 'false' || '已加入（未设默认，需应用自行指定）' }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
           - ADIOS IO 调度器: ${{ github.event.inputs.adios_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
