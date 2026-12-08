@@ -494,12 +494,19 @@ jobs:
           echo "CONFIG_MQ_IOSCHED_ADIOS=y" >> ./common/arch/arm64/configs/gki_defconfig
           echo "CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y" >> ./common/arch/arm64/configs/gki_defconfig
 
-      - name: 启用Re-Kernel支持
+      - name: 启用Re-Kernel支持(内核集成)
         if: inputs.rekernel_enable
         run: |
-          echo "正在启用Re-Kernel支持(用于与Freezer,NoActive等软件配合使用,提升冻结后台能力)…"
-          cd kernel_workspace
-          echo "CONFIG_REKERNEL=y" >> ./common/arch/arm64/configs/gki_defconfig
+          echo "正在集成Re-Kernel支持(内核集成, myflavor/ReKernel-X upstream/v9.2 @ 6f9f96d 补丁, 已适配gki_defconfig与6.6.118 binder.c)…"
+          cd kernel_workspace/common
+          mkdir -p .rekernel_patch
+          cp $GITHUB_WORKSPACE/rekernel_integrate/patches.sh .rekernel_patch/
+          cp -r $GITHUB_WORKSPACE/rekernel_integrate/rekernel .rekernel_patch/
+          bash .rekernel_patch/patches.sh
+          grep -q 'CONFIG_REKERNEL=y' arch/arm64/configs/gki_defconfig && echo "Re-Kernel defconfig OK"
+          test -f drivers/rekernel/rekernel.c && echo "Re-Kernel 源文件 OK"
+          grep -q 'rekernel_binder_transaction' drivers/android/binder.c && echo "Re-Kernel binder钩子 OK"
+          grep -q 'rekernel_report' kernel/signal.c && echo "Re-Kernel signal钩子 OK"
 
       - name: 启用内核级基带保护
         if: inputs.baseband_guard
@@ -695,7 +702,7 @@ jobs:
           echo "BBR&Brutal: ${{ github.event.inputs.bbr_enable }}" >> ./ak3.log
           echo "Droidspaces: ${{ github.event.inputs.droidspaces_enable }}" >> ./ak3.log
           echo "ADIOS: ${{ github.event.inputs.adios_enable }}" >> ./ak3.log
-          echo "Re-Kernel: ${{ github.event.inputs.rekernel_enable }}" >> ./ak3.log
+          echo "Re-Kernel 内核集成: ${{ github.event.inputs.rekernel_enable }}" >> ./ak3.log
           echo "BBG: ${{ github.event.inputs.baseband_guard }}" >> ./ak3.log
           zip -z ../$AK3_NAME < ./ak3.log
 
@@ -782,7 +789,7 @@ jobs:
           - BBR/Brutal 拥塞控制: ${{ github.event.inputs.bbr_enable }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
           - ADIOS IO 调度器: ${{ github.event.inputs.adios_enable }}
-          - Re-Kernel 支持: ${{ github.event.inputs.rekernel_enable }}
+          - Re-Kernel 内核集成: ${{ github.event.inputs.rekernel_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
 
           ### 📦 配套管理器（按需安装）
