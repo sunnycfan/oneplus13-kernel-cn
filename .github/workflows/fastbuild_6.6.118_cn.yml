@@ -744,8 +744,14 @@ jobs:
           #### ⚠️ 刷写内核有风险，刷前务必备份 boot 等关键分区，刷写后果自负。
           EOF
 
+          if [[ -n "${{ github.event.inputs.kernel_suffix }}" ]]; then
+            RELEASE_TITLE="${{ env.TAG_HEAD }}-${{ env.KERNEL_VERSION }}.${{ env.SUB_VERSION }}-${{ github.event.inputs.kernel_suffix }}"
+          else
+            RELEASE_TITLE="${{ env.TAG_HEAD }}-${{ env.KERNEL_VERSION }}.${{ env.SUB_VERSION }}"
+          fi
+          echo "RELEASE_TITLE=$RELEASE_TITLE" >> $GITHUB_ENV
           gh release create "${{ env.TAG_HEAD }}-${{ env.TIME }}" \
             --repo "${{ github.repository }}" \
-            --title "${{ env.TAG_HEAD }}-${{ env.FULL_VERSION }}" \
+            --title "$RELEASE_TITLE" \
             --notes-file release_notes.md \
             release_zips/AnyKernel3_*.zip
