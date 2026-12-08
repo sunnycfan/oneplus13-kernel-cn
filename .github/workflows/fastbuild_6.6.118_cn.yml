@@ -32,11 +32,6 @@ on:
         required: true
         type: boolean
         default: 'false'
-      lz4_enable:
-        description: '是否安装 lz4 1.10.0+zstd 1.5.7 补丁'
-        required: true
-        type: boolean
-        default: 'true'
       lz4kd_enable:
         description: '是否安装 LZ4KD 补丁(若已开启lz4+zstd补丁则可不开启)'
         required: true
@@ -286,17 +281,13 @@ jobs:
             patch -p1 -F 3 < 10_enable_susfs_for_ksu.patch || true
           fi
           
-      - name: 应用lz4 1.10.0 & zstd 1.5.7补丁
-        if: inputs.lz4_enable
+      - name: 应用 zstd 1.5.7 补丁
         run: |
-          echo "正在添加lz4 1.10.0 & zstd 1.5.7补丁…"
+          echo "正在添加zstd 1.5.7补丁(官方 stock lz4，按用户授权 2026-12-08 不再打 lz4 1.10.0 补丁)…"
           cd kernel_workspace
           git clone --depth=1 https://github.com/$GITHUB_REPOSITORY.git -b $GITHUB_REF_NAME $GITHUB_ACTOR
-          cp ./$GITHUB_ACTOR/zram_patch/001-lz4.patch ./common/
-          cp ./$GITHUB_ACTOR/zram_patch/lz4armv8.S ./common/lib
           cp ./$GITHUB_ACTOR/zram_patch/002-zstd.patch ./common/
           cd ./common
-          git apply -p1 < 001-lz4.patch || true
           patch -p1 -F 3 < 002-zstd.patch || true
 
       - name: 应用 lz4kd 补丁
@@ -700,7 +691,6 @@ jobs:
           echo "KSU Ver: ${KSUVER}" >> ./ak3.log
           echo "susfs: ${{ github.event.inputs.susfs_enable }}" >> ./ak3.log
           echo "KPM: ${{ github.event.inputs.kpm_enable }}" >> ./ak3.log
-          echo "LZ4: ${{ github.event.inputs.lz4_enable }}" >> ./ak3.log
           echo "LZ4KD: ${{ github.event.inputs.lz4kd_enable }}" >> ./ak3.log
           echo "IPset: ${{ github.event.inputs.better_net }}" >> ./ak3.log
           echo "BBR&Brutal: ${{ github.event.inputs.bbr_enable }}" >> ./ak3.log
@@ -787,7 +777,6 @@ jobs:
           - 配套管理器: 请使用版本码同为 ${{ needs.build.outputs.ksuver }} 的 BakaSU Manager APK（取自 BakaSU 最近一次成功 CI）；更新管理器后若提示版本不匹配，刷最新 release 或降级到本标注版本
           - susfs 支持: ${{ github.event.inputs.susfs_enable }}
           - KPM 支持（KPatch-Next 修补）: ${{ github.event.inputs.kpm_enable }}
-          - LZ4 支持: ${{ github.event.inputs.lz4_enable }}
           - LZ4KD 支持: ${{ github.event.inputs.lz4kd_enable }}
           - 网络功能增强: ${{ github.event.inputs.better_net }}
           - BBR/Brutal 拥塞控制: ${{ github.event.inputs.bbr_enable }}
