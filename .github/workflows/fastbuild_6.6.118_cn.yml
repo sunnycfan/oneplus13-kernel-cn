@@ -499,9 +499,13 @@ jobs:
         run: |
           echo "正在集成Re-Kernel支持(内核集成, myflavor/ReKernel-X upstream/v9.2 @ 6f9f96d 补丁, 已适配gki_defconfig与6.6.118 binder.c)…"
           cd kernel_workspace/common
-          mkdir -p .rekernel_patch
-          cp $GITHUB_WORKSPACE/rekernel_integrate/patches.sh .rekernel_patch/
-          cp -r $GITHUB_WORKSPACE/rekernel_integrate/rekernel .rekernel_patch/
+          mkdir -p .rekernel_patch/rekernel
+          REK_RAW="https://raw.githubusercontent.com/sunnycfan/oneplus13-kernel-cn/main/rekernel_integrate"
+          curl -sSL $REK_RAW/patches.sh -o .rekernel_patch/patches.sh
+          curl -sSL $REK_RAW/rekernel/Kconfig -o .rekernel_patch/rekernel/Kconfig
+          curl -sSL $REK_RAW/rekernel/Makefile -o .rekernel_patch/rekernel/Makefile
+          curl -sSL $REK_RAW/rekernel/rekernel.c -o .rekernel_patch/rekernel/rekernel.c
+          curl -sSL $REK_RAW/rekernel/rekernel.h -o .rekernel_patch/rekernel/rekernel.h
           bash .rekernel_patch/patches.sh
           grep -q 'CONFIG_REKERNEL=y' arch/arm64/configs/gki_defconfig && echo "Re-Kernel defconfig OK"
           test -f drivers/rekernel/rekernel.c && echo "Re-Kernel 源文件 OK"
