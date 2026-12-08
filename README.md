@@ -19,16 +19,15 @@
 | KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip） |
 | KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases（kptools / kpimg） |
 
-## 构建参数（14 项锁定基线，未经逐项授权不得变更）
+## 构建参数（11 项锁定基线，未经逐项授权不得变更）
 
 ```
 ksu_type=bakasu          susfs_enable=true
-kpm_enable=true          lz4_enable=true
-lz4kd_enable=false       bbr_enable=false
+kpm_enable=true          bbr_enable=false
 droidspaces_enable=extend
 better_net=true          adios_enable=true
-rekernel_enable=true     baseband_guard=true
-ccache_update=false      ccache_debug=false
+baseband_guard=true      ccache_update=false
+ccache_debug=false
 kernel_suffix=（空，使用默认内核版本号）
 ```
 
@@ -36,9 +35,9 @@ kernel_suffix=（空，使用默认内核版本号）
 
 ```bash
 gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
- -f ksu_type=bakasu -f susfs_enable=true -f kpm_enable=true -f lz4_enable=true \
- -f lz4kd_enable=false -f bbr_enable=false -f droidspaces_enable=extend \
- -f better_net=true -f adios_enable=true -f rekernel_enable=true \
+ -f ksu_type=bakasu -f susfs_enable=true -f kpm_enable=true \
+ -f bbr_enable=false -f droidspaces_enable=extend \
+ -f better_net=true -f adios_enable=true \
  -f baseband_guard=true -f ccache_update=false -f ccache_debug=false -f kernel_suffix=
 ```
 
@@ -46,7 +45,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 每次构建产物发布前逐项核验：
 
-1. ZIP 注释：Author/Repo/Run ID/Commit 与构建一致，14 项参数与锁定基线一致
+1. ZIP 注释：Author/Repo/Run ID/Commit 与构建一致，11 项参数与锁定基线一致
 2. Image 内核版本串 = `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k`（与国行 vendor 模块 vermagic 一致）
 3. BakaSU 版本串（如 `v4.2.0-rc3-8b98ae91@BakaSU`）
 4. `anykernel.sh` 中 `BLOCK=boot`（只刷 boot 分区）

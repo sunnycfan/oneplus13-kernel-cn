@@ -60,11 +60,6 @@ on:
         required: true
         type: boolean
         default: 'true'
-      rekernel_enable:
-        description: '是否启用Re-Kernel支持(与Freezer/NoActive等软件配合, 提升应用冻结能力)'
-        required: true
-        type: boolean
-        default: 'false'
       baseband_guard:
         description: '是否开启内核级基带保护(阻止一切对非用户分区的写入，有效防止格机)'
         required: true
@@ -458,24 +453,6 @@ jobs:
           echo "CONFIG_MQ_IOSCHED_ADIOS=y" >> ./common/arch/arm64/configs/gki_defconfig
           echo "CONFIG_MQ_IOSCHED_DEFAULT_ADIOS=y" >> ./common/arch/arm64/configs/gki_defconfig
 
-      - name: 启用Re-Kernel支持(内核集成)
-        if: inputs.rekernel_enable
-        run: |
-          echo "正在集成Re-Kernel支持(内核集成, myflavor/ReKernel-X upstream/v9.2 @ 6f9f96d 补丁, 已适配gki_defconfig与6.6.118 binder.c)…"
-          cd kernel_workspace/common
-          mkdir -p .rekernel_patch/rekernel
-          REK_RAW="https://raw.githubusercontent.com/sunnycfan/oneplus13-kernel-cn/main/rekernel_integrate"
-          curl -sSL $REK_RAW/patches.sh -o .rekernel_patch/patches.sh
-          curl -sSL $REK_RAW/rekernel/Kconfig -o .rekernel_patch/rekernel/Kconfig
-          curl -sSL $REK_RAW/rekernel/Makefile -o .rekernel_patch/rekernel/Makefile
-          curl -sSL $REK_RAW/rekernel/rekernel.c -o .rekernel_patch/rekernel/rekernel.c
-          curl -sSL $REK_RAW/rekernel/rekernel.h -o .rekernel_patch/rekernel/rekernel.h
-          bash .rekernel_patch/patches.sh
-          grep -q 'CONFIG_REKERNEL=y' arch/arm64/configs/gki_defconfig && echo "Re-Kernel defconfig OK"
-          test -f drivers/rekernel/rekernel.c && echo "Re-Kernel 源文件 OK"
-          grep -q 'rekernel_binder_transaction' drivers/android/binder.c && echo "Re-Kernel binder钩子 OK"
-          grep -q 'rekernel_report' kernel/signal.c && echo "Re-Kernel signal钩子 OK"
-
       - name: 启用内核级基带保护
         if: inputs.baseband_guard
         run: |
@@ -597,18 +574,6 @@ jobs:
           path: ${{ env.CCACHE_DIR }}
           key: ${{ env.CCACHE_REAL_KEY }}-${{ runner.os }}-${{ github.ref_name }}
 
-      - name: 验证 Re-Kernel 调用点已编入产物
-        run: |
-          echo "正在验证 vmlinux 中 Re-Kernel 调用点..."
-          cd kernel_workspace
-          OBJDUMP=clang18/bin/llvm-objdump
-          SYM_CNT=$($OBJDUMP -t common/out/vmlinux | grep -cE 'rekernel' || true)
-          CALL_CNT=$($OBJDUMP -d common/out/vmlinux | grep -cE 'bl[[:space:]]+.*<rekernel' || true)
-          echo "rekernel 符号数: $SYM_CNT；直接调用数: $CALL_CNT"
-          [ "$SYM_CNT" -ge 8 ] || { echo "✗ vmlinux 中 rekernel 符号不足，构建失败"; exit 1; }
-          [ "$CALL_CNT" -ge 1 ] || { echo "✗ vmlinux 中未发现对 rekernel 的直接调用，构建失败"; exit 1; }
-          echo "✓ Re-Kernel 调用点验证通过"
-
       - name: 应用KPM并修补内核
         if: inputs.kpm_enable
         run: |
@@ -677,7 +642,6 @@ jobs:
           echo "BBR&Brutal: ${{ github.event.inputs.bbr_enable }}" >> ./ak3.log
           echo "Droidspaces: ${{ github.event.inputs.droidspaces_enable }}" >> ./ak3.log
           echo "ADIOS: ${{ github.event.inputs.adios_enable }}" >> ./ak3.log
-          echo "Re-Kernel 内核集成: ${{ github.event.inputs.rekernel_enable }}" >> ./ak3.log
           echo "BBG: ${{ github.event.inputs.baseband_guard }}" >> ./ak3.log
           zip -z ../$AK3_NAME < ./ak3.log
 
@@ -763,7 +727,6 @@ jobs:
           - BBR/Brutal 拥塞控制: ${{ github.event.inputs.bbr_enable }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
           - ADIOS IO 调度器: ${{ github.event.inputs.adios_enable }}
-          - Re-Kernel 内核集成: ${{ github.event.inputs.rekernel_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
 
           ### 📦 配套管理器（按需安装）
