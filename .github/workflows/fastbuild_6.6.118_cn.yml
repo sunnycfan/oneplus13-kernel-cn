@@ -32,11 +32,6 @@ on:
         required: true
         type: boolean
         default: 'false'
-      lz4kd_enable:
-        description: '是否安装 LZ4KD 补丁(若已开启lz4+zstd补丁则可不开启)'
-        required: true
-        type: boolean
-        default: 'false'
       bbr_enable:
         description: "是否启用bbr算法(优化上行数据,对手机日用无太大意义甚至可能负优化;false关闭,true仅加入算法,default启用算法并设为默认)"
         required: true
@@ -290,21 +285,6 @@ jobs:
           cd ./common
           patch -p1 -F 3 < 002-zstd.patch || true
 
-      - name: 应用 lz4kd 补丁
-        if: inputs.lz4kd_enable
-        run: |
-          echo "正在添加lz4kd补丁…"
-          cd kernel_workspace
-          if [ ! -d "SukiSU_patch" ]; then
-            git clone --depth=1 https://github.com/ShirkNeko/SukiSU_patch.git
-          fi
-          cd common
-          cp -r ../SukiSU_patch/other/zram/lz4k/include/linux/* ./include/linux/
-          cp -r ../SukiSU_patch/other/zram/lz4k/lib/* ./lib
-          cp -r ../SukiSU_patch/other/zram/lz4k/crypto/* ./crypto
-          cp ../SukiSU_patch/other/zram/zram_patch/${{ env.KERNEL_VERSION }}/lz4kd.patch ./
-          patch -p1 -F 3 < lz4kd.patch || true
-          
       - name: 添加SUSFS 配置项
         if: inputs.susfs_enable
         run: |
@@ -335,13 +315,6 @@ jobs:
           #添加对 Mountify (backslashxx/mountify) 模块的支持
           echo "CONFIG_TMPFS_XATTR=y" >> ./common/arch/arm64/configs/gki_defconfig
           echo "CONFIG_TMPFS_POSIX_ACL=y" >> ./common/arch/arm64/configs/gki_defconfig
-          if [[ "${{ github.event.inputs.lz4kd_enable }}" == "true" ]]; then
-            echo "CONFIG_ZSMALLOC=y" >> ./common/arch/arm64/configs/gki_defconfig
-            echo "CONFIG_CRYPTO_LZ4HC=y" >> ./common/arch/arm64/configs/gki_defconfig
-            echo "CONFIG_CRYPTO_LZ4K=y" >> ./common/arch/arm64/configs/gki_defconfig
-            echo "CONFIG_CRYPTO_LZ4KD=y" >> ./common/arch/arm64/configs/gki_defconfig
-            echo "CONFIG_CRYPTO_842=y" >> ./common/arch/arm64/configs/gki_defconfig
-          fi
           # 开启O2编译优化配置
           echo "CONFIG_CC_OPTIMIZE_FOR_PERFORMANCE=y" >> ./common/arch/arm64/configs/gki_defconfig
           #禁用 defconfig 检查
@@ -659,9 +632,6 @@ jobs:
           else
             KSU_TYPENAME="none"
           fi
-          if [[ "${{ github.event.inputs.lz4kd_enable }}" == "true" ]]; then
-            wget https://raw.githubusercontent.com/$GITHUB_REPOSITORY/refs/heads/$GITHUB_REF_NAME/zram.zip
-          fi
           if [[ ${{ github.event.inputs.kpm_enable }} == 'true' ]]; then
             wget https://github.com/sunnycfan/KPatch-Next/releases/latest/download/kpn.zip
           fi
@@ -691,7 +661,6 @@ jobs:
           echo "KSU Ver: ${KSUVER}" >> ./ak3.log
           echo "susfs: ${{ github.event.inputs.susfs_enable }}" >> ./ak3.log
           echo "KPM: ${{ github.event.inputs.kpm_enable }}" >> ./ak3.log
-          echo "LZ4KD: ${{ github.event.inputs.lz4kd_enable }}" >> ./ak3.log
           echo "IPset: ${{ github.event.inputs.better_net }}" >> ./ak3.log
           echo "BBR&Brutal: ${{ github.event.inputs.bbr_enable }}" >> ./ak3.log
           echo "Droidspaces: ${{ github.event.inputs.droidspaces_enable }}" >> ./ak3.log
@@ -771,13 +740,13 @@ jobs:
           - 内核版本号: ${{ env.FULL_VERSION }}
           - 编译时间: ${{ env.TIME_FORM }}
           - 适用机型: 一加 13（PJZ110，骁龙 8 Elite / SM8750，ColorOS 17 国行）
-          - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（PJZ110_16.0.9.401 CN01 同步）
+          - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（官方开源最新提交 2026-07-22，同步 PJZ110_16.0.9.401 CN01；其后 ColorOS 16/17 固件官方未再推送内核源码）
           - KSU 分支: ${{ env.KSU_TYPENAME }}
           - KSU 版本码: ${{ needs.build.outputs.ksuver }}
           - 配套管理器: 请使用版本码同为 ${{ needs.build.outputs.ksuver }} 的 BakaSU Manager APK（取自 BakaSU 最近一次成功 CI）；更新管理器后若提示版本不匹配，刷最新 release 或降级到本标注版本
           - susfs 支持: ${{ github.event.inputs.susfs_enable }}
+          - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（KPatch-Next 修补）: ${{ github.event.inputs.kpm_enable }}
-          - LZ4KD 支持: ${{ github.event.inputs.lz4kd_enable }}
           - 网络功能增强: ${{ github.event.inputs.better_net }}
           - BBR/Brutal 拥塞控制: ${{ github.event.inputs.bbr_enable }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
@@ -787,9 +756,6 @@ jobs:
 
           ### 📦 配套管理器（按需安装）
           - BakaSU: https://github.com/Baka-SU/BakaSU/releases
-          - SukiSU Nova: https://github.com/SukiSU-Nova/SukiSU-Nova/releases
-          - KernelSU Next: https://github.com/KernelSU-Next/KernelSU-Next/releases
-          - KernelSU 原版: https://github.com/tiann/KernelSU/releases
 
           ### 🔧 刷写须知（本构建线的固定流程）
           1. **刷写前务必先备份当前 boot**：先备份当前槽位 boot 分区并异地保存。
