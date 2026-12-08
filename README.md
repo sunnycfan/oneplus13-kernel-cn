@@ -23,7 +23,7 @@
 
 ```
 ksu_type=bakasu          susfs_enable=true
-kpm_enable=true          bbr_enable=false
+kpm_enable=true          bbr_enable=default
 droidspaces_enable=extend
 better_net=true          adios_enable=true
 baseband_guard=true      ccache_update=false
@@ -36,7 +36,7 @@ kernel_suffix=（空，使用默认内核版本号）
 ```bash
 gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
  -f ksu_type=bakasu -f susfs_enable=true -f kpm_enable=true \
- -f bbr_enable=false -f droidspaces_enable=extend \
+ -f bbr_enable=default -f droidspaces_enable=extend \
  -f better_net=true -f adios_enable=true \
  -f baseband_guard=true -f ccache_update=false -f ccache_debug=false -f kernel_suffix=
 ```
