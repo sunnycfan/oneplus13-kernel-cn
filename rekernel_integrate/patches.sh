@@ -40,7 +40,7 @@ for i in "${patch_files[@]}"; do
 	arch/arm64/configs/gki_defconfig)
 		sed -i '$a\
 CONFIG_REKERNEL=y\
-CONFIG_REKERNEL_NETWORK=n' $i
+CONFIG_REKERNEL_NETWORK=y' $i
 		;;
 	drivers/Kconfig)
 		sed -i '/endmenu/i\
