@@ -66,8 +66,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
 
-> ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。仓库内唯一经过真机验证的线为上方 BakaSU 主力线。
-> fork 使用者如需 SukiSU-Nova 请自行测试并承担风险。
+> ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。fork 使用者如需 SukiSU-Nova 请自行测试并承担风险。
 
 - 工作流：`fastbuild_6.6.118_nova.yml`（Actions 页三个工作流对应三种管理器，各表单只含适配参数）
 - KSU 侧：SukiSU-Nova 固定版本 `v3.0.0`（GitHub 官方镜像 `SukiSU-Nova/SukiSU-Nova`）
@@ -88,8 +87,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ## FinaSU 备用线（构建验证通过，未经真机验证）
 
-> ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。仓库内唯一经过真机验证的线为上方 BakaSU 主力线。
-> fork 使用者如需 FinaSU 请自行测试并承担风险。
+> ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。fork 使用者如需 FinaSU 请自行测试并承担风险。
 
 - 工作流：`fastbuild_6.6.118_finasu.yml`
 - KSU 侧：FinaSU 固定版本 `v1.8.4`（`LyraVoid/FinaSU`）
