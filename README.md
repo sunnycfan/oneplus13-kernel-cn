@@ -62,3 +62,26 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 - 2026-12-05：ColorOS 17（PJZ110_17.0.0.103 F.07）刷入本线构建（BakaSU 35304），开机正常，root / zygisk 注入 / KPatch-Next / 模块挂载全部正常。
 - 2026-12-09：ColorOS 17（PJZ110_17.0.0.103 CN01C10P02，Android 17）刷入 BakaSU 35306（BBR 默认版），开机正常，root / KPatch-Next 正常；重启后默认拥塞控制实测为 BBR（`sysctl net.ipv4.tcp_congestion_control` = bbr）。
+- 2026-12-09：内核级基带保护（防格机）真机自检——122 个分区写拦截测试全部 PASS，无任何实际写入，dmesg 有完整 `baseband_guard: deny write` 证据链。
+
+## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
+
+> ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。仓库内唯一经过真机验证的线为上方 BakaSU 主力线。
+> fork 使用者如需 SukiSU-Nova 请自行测试并承担风险。
+
+- 工作流：`fastbuild_6.6.118_nova.yml`（Actions 页三个工作流对应三种管理器，各表单只含适配参数）
+- KSU 侧：SukiSU-Nova 固定版本 `v3.0.0`（GitHub 官方镜像 `SukiSU-Nova/SukiSU-Nova`）
+- SUSFS：由 SukiSU-Nova 管理器**运行时加载 LKM** 提供，构建时无内核侧 susfs 补丁/开关
+- KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
+- 与主力线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
+- 发布：预发布（`oneplus13-cn-build-nova-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
+- 配套管理器：SukiSU-Nova Manager（https://github.com/SukiSU-Nova/SukiSU-Nova/releases）
+
+触发构建：
+
+```bash
+gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
+ -f kpm_enable=true -f bbr_enable=default -f droidspaces_enable=extend \
+ -f better_net=true \
+ -f baseband_guard=true -f ccache_update=false -f ccache_debug=false -f kernel_suffix=
+```
