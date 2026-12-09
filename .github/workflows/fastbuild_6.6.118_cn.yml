@@ -1,4 +1,4 @@
-name: 一加13 ColorOS 17 国行内核快速构建（6.6.118 CN，BakaSU）
+name: 一加13 ColorOS 17 国行内核快速构建（6.6.118 CN，BakaSU 主线）
 
 env:
   TZ: Asia/Shanghai
