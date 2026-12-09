@@ -19,7 +19,7 @@
 | KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip） |
 | KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases（kptools / kpimg） |
 
-Actions 页三个工作流对应三种管理器（BakaSU 主力 / SukiSU-Nova 备用 / FinaSU 备用），各表单只含适配参数。
+Actions 页三个工作流对应三种管理器（BakaSU 主线 / SukiSU-Nova 备用 / FinaSU 备用），各表单只含适配参数。
 
 ## 构建参数（10 项锁定基线，未经逐项授权不得变更）
 
@@ -74,7 +74,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 - KSU 侧：SukiSU-Nova **官方 Forgejo 主仓**（`git.zako.shirkneko.top`，跟随 main 最新提交，构建时自动带最新）——版本码与官方最新管理器同步
 - SUSFS：由 SukiSU-Nova 管理器**运行时加载 LKM** 提供，构建时无内核侧 susfs 补丁/开关
 - KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
-- 与主力线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
+- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
 - 发布：预发布（`oneplus13-cn-build-nova-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
 - 配套管理器：SukiSU-Nova Manager（官方下载 https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci；GitHub 镜像 https://github.com/SukiSU-Nova/SukiSU-Nova/releases）
 
@@ -95,7 +95,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 - KSU 侧：FinaSU **官方 GitHub 主仓**（`LyraVoid/FinaSU`，固定版本 `v1.8.4`）——版本码与官方同版本管理器同步
 - SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`KSU_HOOK_SUSFS_INLINE`）
 - KPM：FinaSU 自身不含 KPM，本线不提供
-- 与主力线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
+- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
 - 发布：预发布（`oneplus13-cn-build-finasu-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
 - 配套管理器：FinaSU Manager（https://github.com/LyraVoid/FinaSU/releases）
 
