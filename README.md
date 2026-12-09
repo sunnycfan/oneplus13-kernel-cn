@@ -85,3 +85,25 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
  -f better_net=true \
  -f baseband_guard=true -f ccache_update=false -f ccache_debug=false -f kernel_suffix=
 ```
+
+## FinaSU 备用线（构建验证通过，未经真机验证）
+
+> ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。仓库内唯一经过真机验证的线为上方 BakaSU 主力线。
+> fork 使用者如需 FinaSU 请自行测试并承担风险。
+
+- 工作流：`fastbuild_6.6.118_finasu.yml`
+- KSU 侧：FinaSU 固定版本 `v1.8.4`（`LyraVoid/FinaSU`）
+- SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`KSU_HOOK_SUSFS_INLINE`）
+- KPM：FinaSU 自身不含 KPM，本线不提供
+- 与主力线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
+- 发布：预发布（`oneplus13-cn-build-finasu-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
+- 配套管理器：FinaSU Manager（https://github.com/LyraVoid/FinaSU/releases）
+
+触发构建：
+
+```bash
+gh workflow run fastbuild_6.6.118_finasu.yml -R sunnycfan/oneplus13-kernel-cn \
+ -f susfs_enable=true -f bbr_enable=default -f droidspaces_enable=extend \
+ -f better_net=true \
+ -f baseband_guard=true -f ccache_update=false -f ccache_debug=false -f kernel_suffix=
+```
