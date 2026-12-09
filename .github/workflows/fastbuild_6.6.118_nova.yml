@@ -7,7 +7,6 @@ env:
   SUB_VERSION: '118'
   KERNEL_NAME: 'android15-8-g29d86c5fc9dd-abogki428889875-4k'
   CCACHE_KEY: ccache-ecsv4-6.6.118
-  SUKISU_TAG: 'v3.0.0'
 
 on:
   workflow_dispatch:
@@ -184,25 +183,39 @@ jobs:
             ccache -sv
           fi
 
-      - name: 添加SukiSU-Nova
+      - name: 添加SukiSU-Nova（官方 Forgejo 主仓，rolling main）
         id: ksu_version
         run: |
           # 进入内核工作目录
           cd kernel_workspace
-          echo "正在配置 SukiSU-Nova（固定版本 ${{ env.SUKISU_TAG }}）..."
-          git clone -q --depth=1 --branch ${{ env.SUKISU_TAG }} https://github.com/SukiSU-Nova/SukiSU-Nova.git KernelSU
+          echo "正在配置 SukiSU-Nova（官方主仓 zako Forgejo，跟随 main 最新提交）..."
+          SUKISU_URL="https://git.zako.shirkneko.top:20004/shirkneko/SukiSU.git"
+          for ATTEMPT in 1 2 3; do
+            if git clone -q "$SUKISU_URL" KernelSU; then
+              break
+            fi
+            echo "::warning::SukiSU 主仓克隆失败（第 $ATTEMPT/3 次），5 秒后重试..."
+            rm -rf KernelSU
+            sleep 5
+          done
+          if [ ! -d KernelSU/.git ]; then
+            echo "::error::SukiSU 主仓连续 3 次克隆失败"
+            exit 1
+          fi
           cd KernelSU
           git log -1 --format='SukiSU-Nova 源码提交: %H (%ad)' --date=short
+          # 版本码来源修正：官方 Kbuild 硬编码从 GitHub 镜像 API 取 main 提交数；
+          # 改用主仓后必须切回本地 git 计数，否则版本码会永远停留在镜像的 30007
+          sed -i 's/^GITHUB_COMMITS.*/GITHUB_COMMITS :=/' kernel/Kbuild
+          sed -i 's/^KSU_GITHUB_VER.*/KSU_GITHUB_VER :=/' kernel/Kbuild
+          echo "已切换版本码来源：主仓本地 git 计数（官方公式 30000+提交数-4001）"
           cd ..
           # 复刻官方 setup.sh 的集成动作（符号链接 + Makefile/Kconfig 条目）
           DRIVER_DIR="common/drivers"
           ln -sf "$(realpath --relative-to="$DRIVER_DIR" "KernelSU/kernel")" "$DRIVER_DIR/kernelsu"
           printf '\nobj-$(CONFIG_KSU) += kernelsu/\n' >> "$DRIVER_DIR/Makefile"
           sed -i '/endmenu/i\source "drivers/kernelsu/Kconfig"' "$DRIVER_DIR/Kconfig"
-          echo "SukiSU-Nova 内核树集成完成"
-          KSU_VERSION="${{ env.SUKISU_TAG }}"
-          echo "KSUVER=$KSU_VERSION" >> $GITHUB_ENV
-          echo "ksuver=$KSU_VERSION" >> $GITHUB_OUTPUT
+          echo "SukiSU-Nova 内核树集成完成（版本码跟随主仓 main 自动计算）"
 
       - name: 应用 zstd 1.5.7 补丁
         run: |
@@ -563,7 +576,7 @@ jobs:
           echo "Time: $TIME_NOW" >> ./ak3.log
           echo "Kernel Ver: $FULL_VERSION" >> ./ak3.log
           echo "KSU Branch: ${KSU_TYPENAME}" >> ./ak3.log
-          echo "KSU Ver: ${KSUVER}（tag ${{ env.SUKISU_TAG }}）" >> ./ak3.log
+          echo "KSU Ver: ${KSUVER}（官方主仓 main）" >> ./ak3.log
           echo "KPM(内置): ${{ github.event.inputs.kpm_enable }}" >> ./ak3.log
           echo "susfs: 管理器运行时LKM提供(构建无开关)" >> ./ak3.log
           echo "IPset: ${{ github.event.inputs.better_net }}" >> ./ak3.log
@@ -634,8 +647,8 @@ jobs:
           - 适用机型: 一加 13（PJZ110，骁龙 8 Elite / SM8750，ColorOS 17 国行）
           - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（官方开源最新提交 2026-07-22，同步 PJZ110_16.0.9.401 CN01）
           - KSU 分支: SukiSU-Nova
-          - KSU 版本: 数字版本码（见产物名，与 BakaSU 线统一；构建固定 tag ${{ env.SUKISU_TAG }}）
-          - 配套管理器: SukiSU-Nova Manager（https://github.com/SukiSU-Nova/SukiSU-Nova/releases），请用**版本码一致**的 v3.0.0 稳定系列管理器
+          - KSU 版本: 数字版本码（见产物名，与 BakaSU 线统一；跟随官方主仓 main 自动更新）
+          - 配套管理器: SukiSU-Nova Manager（官方频道或 GitHub 镜像 releases），请用**版本码一致**的管理器（与主仓同步构建的最新管理器）
           - SUSFS 支持: 由 SukiSU-Nova 管理器运行时加载 LKM 提供（本构建不含内核侧 susfs 补丁）
           - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（内核内置扩展）: ${{ github.event.inputs.kpm_enable }}
