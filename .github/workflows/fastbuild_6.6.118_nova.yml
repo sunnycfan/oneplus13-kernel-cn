@@ -648,7 +648,7 @@ jobs:
           - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（官方开源最新提交 2026-07-22，同步 PJZ110_16.0.9.401 CN01）
           - KSU 分支: SukiSU-Nova
           - KSU 版本: 数字版本码（见产物名，与 BakaSU 线统一；跟随官方主仓 main 自动更新）
-          - 配套管理器: SukiSU-Nova Manager（官方频道或 GitHub 镜像 releases），请用**版本码一致**的管理器（与主仓同步构建的最新管理器）
+          - 配套管理器: SukiSU-Nova Manager（官方下载 https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci；GitHub 镜像 https://github.com/SukiSU-Nova/SukiSU-Nova/releases），请用**版本码一致**的管理器（与主仓同步构建的最新管理器）
           - SUSFS 支持: 由 SukiSU-Nova 管理器运行时加载 LKM 提供（本构建不含内核侧 susfs 补丁）
           - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（内核内置扩展）: ${{ github.event.inputs.kpm_enable }}

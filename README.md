@@ -74,7 +74,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 - KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
 - 与主力线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
 - 发布：预发布（`oneplus13-cn-build-nova-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
-- 配套管理器：SukiSU-Nova Manager（https://github.com/SukiSU-Nova/SukiSU-Nova/releases）
+- 配套管理器：SukiSU-Nova Manager（官方下载 https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci；GitHub 镜像 https://github.com/SukiSU-Nova/SukiSU-Nova/releases）
 
 触发构建：
 
