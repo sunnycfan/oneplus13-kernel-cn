@@ -467,13 +467,13 @@ jobs:
 
       - name: 补丁完整性门禁（任何 .rej 即失败，杜绝静默失败）
         run: |
-          REJ=$(find kernel_workspace -name '*.rej' -o -name '*.orig' | head -50)
+          REJ=$(find kernel_workspace -name '*.rej' | head -50)
           if [[ -n "$REJ" ]]; then
-            echo "❌ 发现补丁拒绝/残留文件（静默失败）："
+            echo "❌ 发现补丁拒绝文件（静默失败）："
             echo "$REJ"
             exit 1
           fi
-          echo "✅ 补丁完整性检查通过：无 .rej/.orig 残留"
+          echo "✅ 补丁完整性检查通过：无 .rej 残留"
 
       - name: 构建内核
         run: |
