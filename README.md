@@ -19,6 +19,8 @@
 | KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip） |
 | KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases（kptools / kpimg） |
 
+Actions 页三个工作流对应三种管理器（BakaSU 主力 / SukiSU-Nova 备用 / FinaSU 备用），各表单只含适配参数。
+
 ## 构建参数（10 项锁定基线，未经逐项授权不得变更）
 
 ```
