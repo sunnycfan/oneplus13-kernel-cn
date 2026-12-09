@@ -1,9 +1,9 @@
 # 一加 13 国行内核构建线
 
 一加 13（PJZ110，骁龙 8 Elite / SM8750）**ColorOS 17 国行**自建内核构建控制仓。
-产物为 AnyKernel3 刷机包（仅替换 boot 分区）：内核 6.6.118 + BakaSU（含 susfs）+ KPatch-Next 修补。
+产物为 AnyKernel3 刷机包（仅替换 boot 分区）：内核 6.6.118，三条管理器线——BakaSU 主线（含 susfs + KPatch-Next 修补）、SukiSU-Nova 备用线、FinaSU 备用线。
 
-除 KSU（BakaSU）与内核源码取自官方上游外，工具链与配套仓库全部自建，不依赖任何第三方构建项目。
+除 KSU 管理器（BakaSU / SukiSU-Nova / FinaSU）与内核源码取自各自官方上游外，工具链与配套仓库全部自建，不依赖任何第三方构建项目。
 
 ## 构建线架构
 
@@ -12,16 +12,20 @@
 | 控制仓 | 本仓 `sunnycfan/oneplus13-kernel-cn` | 工作流 + 补丁 + 工具，唯一的构建入口 |
 | 内核源码 | `sunnycfan/android_kernel_common_oneplus_sm8750` | OnePlusOSS 官方 fork，国行分支 `oneplus/sm8750_b_16.0.0_oneplus_13`（PJZ110_16.0.9.401 CN01 同步） |
 | 工具链 | `sunnycfan/sm8750-toolchain` | Android 官方 clang r510928 + build-tools（Release `LLVM-Clang18-r510928`） |
-| KSU | `Baka-SU/BakaSU` | 构建时拉取 main |
-| susfs | `sunnycfan/susfs4oki` | 自建 fork，分支 `oki-android15-6.6` |
+| KSU 主线 | `Baka-SU/BakaSU` | 构建时拉取 main |
+| KSU（Nova 线） | `git.zako.shirkneko.top/shirkneko/SukiSU` | 官方 Forgejo 主仓，构建时拉取 main |
+| KSU（FinaSU 线） | `LyraVoid/FinaSU` | 官方 GitHub 主仓，固定 tag `v1.8.4` |
+| susfs | `sunnycfan/susfs4oki` | 自建 fork，分支 `oki-android15-6.6`（主线与 FinaSU 线；Nova 线走管理器运行时 LKM） |
 | 打包 | `sunnycfan/AnyKernel3` | 自建 fork |
 | 基带保护 | `sunnycfan/Baseband-guard` | 自建 fork |
-| KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip） |
-| KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases（kptools / kpimg） |
+| KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip，主线） |
+| KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases（kptools / kpimg，主线） |
 
 Actions 页三个工作流对应三种管理器（BakaSU 主线 / SukiSU-Nova 备用 / FinaSU 备用），各表单只含适配参数。
 
-## 构建参数（10 项锁定基线，未经逐项授权不得变更）
+## BakaSU 主线（真机验证）
+
+### 构建参数（10 项锁定基线，未经逐项授权不得变更）
 
 ```
 ksu_type=bakasu          susfs_enable=true
@@ -42,7 +46,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
  -f baseband_guard=true -f ccache_update=false -f ccache_debug=false -f kernel_suffix=
 ```
 
-## 产物核验清单
+### 产物核验清单
 
 每次构建产物发布前逐项核验：
 
@@ -52,7 +56,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 4. `anykernel.sh` 中 `BLOCK=boot`（只刷 boot 分区）
 5. KPM=true 时顶层 `kpn.zip` 存在且可解压
 
-## 刷写固定流程
+### 刷写固定流程
 
 1. **刷前必备份**：备份当前槽位 boot 并异地保存
 2. 刷写：BakaSU 管理器「安装 → 刷写 AnyKernel3」选择 zip，或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
@@ -60,7 +64,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 4. 刷后：确认开机、root/zygisk/KP-N 正常
 5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 同一次构建 CI）。管理器下载：https://github.com/Baka-SU/BakaSU/releases
 
-## 本机实测记录
+### 本机实测记录
 
 - 2026-12-05：ColorOS 17（PJZ110_17.0.0.103 F.07）刷入本线构建（BakaSU 35304），开机正常，root / zygisk 注入 / KPatch-Next / 模块挂载全部正常。
 - 2026-12-09：ColorOS 17（PJZ110_17.0.0.103 CN01C10P02，Android 17）刷入 BakaSU 35306（BBR 默认版），开机正常，root / KPatch-Next 正常；重启后默认拥塞控制实测为 BBR（`sysctl net.ipv4.tcp_congestion_control` = bbr）。
