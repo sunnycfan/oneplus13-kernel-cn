@@ -200,7 +200,7 @@ jobs:
         run: |
           # 进入内核工作目录
           cd kernel_workspace
-          echo "正在配置BakaSU（sukisu 为兼容枚举值，同样使用 BakaSU 内核侧源码）..."
+          echo "正在配置BakaSU..."
           curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/refs/heads/main/kernel/setup.sh" | bash -s main
           echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%@BakaSU"' >> ./common/arch/arm64/configs/gki_defconfig
           cd ./KernelSU
