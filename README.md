@@ -66,9 +66,10 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ### 本机实测记录
 
-- 2026-12-05：ColorOS 17（PJZ110_17.0.0.103 F.07）刷入本线构建（BakaSU 35304），开机正常，root / zygisk 注入 / KPatch-Next / 模块挂载全部正常。
+- 2026-12-10：刷入 BakaSU 35307（上游 #703 AK3 刷写 unzip 回退修复；管理器 35307 配对），开机正常；重启后实测 BBR 默认（`sysctl` = bbr）、模块加载零错误（694 个）、SUSFS v2.4.0、SELinux 强制执行。
 - 2026-12-09：ColorOS 17（PJZ110_17.0.0.103 CN01C10P02，Android 17）刷入 BakaSU 35306（BBR 默认版），开机正常，root / KPatch-Next 正常；重启后默认拥塞控制实测为 BBR（`sysctl net.ipv4.tcp_congestion_control` = bbr）。
 - 2026-12-09：内核级基带保护（防格机）真机自检——122 个分区写拦截测试全部 PASS，无任何实际写入，dmesg 有完整 `baseband_guard: deny write` 证据链。
+- 2026-12-05：ColorOS 17（PJZ110_17.0.0.103 F.07）刷入本线构建（BakaSU 35304），开机正常，root / zygisk 注入 / KPatch-Next / 模块挂载全部正常。
 
 ## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
 
