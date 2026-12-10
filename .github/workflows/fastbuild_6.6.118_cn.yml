@@ -12,13 +12,12 @@ on:
   workflow_dispatch:
     inputs:
       ksu_type:
-        description: 'KernelSU分支(BakaSU/sukisu(兼容枚举值,同为BakaSU); 本工作流只构建 BakaSU 主线，其他管理器请用各自工作流)'
+        description: 'KernelSU分支(本工作流只构建 BakaSU 主线，其他管理器请用各自工作流)'
         required: true
         type: choice
         default: 'bakasu'
         options:
           - 'bakasu'
-          - 'sukisu'
       susfs_enable:
         description: '是否开启susfs(用于增强隐藏环境挂载功能; 可能轻微增加耗电，上游更新导致不稳定时或不需要可关闭)'
         required: true
