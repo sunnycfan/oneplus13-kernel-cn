@@ -64,12 +64,15 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 4. 刷后：确认开机、root/zygisk/KP-N 正常
 5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 同一次构建 CI）。管理器下载：https://github.com/Baka-SU/BakaSU/releases
 
-### 本机实测记录
+### 本机实测记录（仅保留最新）
 
-- 2026-12-10：刷入 BakaSU 35307（上游 #703 AK3 刷写 unzip 回退修复；管理器 35307 配对），开机正常；重启后实测 BBR 默认（`sysctl` = bbr）、模块加载零错误（694 个）、SUSFS v2.4.0、SELinux 强制执行。
-- 2026-12-09：ColorOS 17（PJZ110_17.0.0.103 CN01C10P02，Android 17）刷入 BakaSU 35306（BBR 默认版），开机正常，root / KPatch-Next 正常；重启后默认拥塞控制实测为 BBR（`sysctl net.ipv4.tcp_congestion_control` = bbr）。
-- 2026-12-09：内核级基带保护（防格机）真机自检——122 个分区写拦截测试全部 PASS，无任何实际写入，dmesg 有完整 `baseband_guard: deny write` 证据链。
-- 2026-12-05：ColorOS 17（PJZ110_17.0.0.103 F.07）刷入本线构建（BakaSU 35304），开机正常，root / zygisk 注入 / KPatch-Next / 模块挂载全部正常。
+**2026-12-10 · BakaSU 35307**
+
+- **刷写**：boot_a（当前槽位 _a）AK3 直刷，ZIP SHA `776f873b…`；boot 头 HEADER_VER 4、无 ramdisk；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（35306）已备份 123 云盘并回读校验通过
+- **开机与配对**：一次开机成功；内核驱动 `v4.2.0-rc3-dca70aef@BakaSU (35307/6)` 与管理器 `v4.2.0-rc3 (35307/6)` 版本码一致；SuSFS v2.4.0；SELinux 强制执行；24 超级用户 / 19 模块正常
+- **模块加载**：dmesg 无 disagrees / unknown symbol / vermagic / 加载失败类错误；`/proc/modules` 计数 694
+- **功能验证**：重启后默认拥塞控制实测 `bbr`；内核版本串 `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k` 与 vendor vermagic 一致
+- **构建溯源**：Release `oneplus13-cn-build-261210091314` / Run `48445854579`；补丁门禁 `.rej`=0；BakaSU 上游 `dca70ae`（#703）；官方源码 `e1b346b`
 
 ## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
 
