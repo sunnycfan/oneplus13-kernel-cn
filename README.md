@@ -14,7 +14,7 @@
 | 工具链 | `sunnycfan/sm8750-toolchain` | Android 官方 clang r510928 + build-tools（Release `LLVM-Clang18-r510928`） |
 | KSU 主线 | `Baka-SU/BakaSU` | 构建时拉取 main |
 | KSU（Nova 线） | `git.zako.shirkneko.top/shirkneko/SukiSU` | 官方 Forgejo 主仓，构建时拉取 main |
-| KSU（FinaSU 线） | `LyraVoid/FinaSU` | 官方 GitHub 主仓，固定 tag `v1.8.4` |
+| KSU（FinaSU 线） | `LyraVoid/FinaSU` | 官方 GitHub 主仓，固定 tag `v2.0.0` |
 | susfs | `sunnycfan/susfs4oki` | 自建 fork，分支 `oki-android15-6.6`（主线与 FinaSU 线；Nova 线走管理器运行时 LKM） |
 | 打包 | `sunnycfan/AnyKernel3` | 自建 fork |
 | 基带保护 | `sunnycfan/Baseband-guard` | 自建 fork |
@@ -100,7 +100,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 > ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。fork 使用者如需 FinaSU 请自行测试并承担风险。
 
 - 工作流：`fastbuild_6.6.118_finasu.yml`
-- KSU 侧：FinaSU **官方 GitHub 主仓**（`LyraVoid/FinaSU`，固定版本 `v1.8.4`）——版本码与官方同版本管理器同步
+- KSU 侧：FinaSU **官方 GitHub 主仓**（`LyraVoid/FinaSU`，固定版本 `v2.0.0`）——版本码与官方同版本管理器同步
 - SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`KSU_HOOK_SUSFS_INLINE`）
 - KPM：FinaSU 自身不含 KPM，本线不提供
 - 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
