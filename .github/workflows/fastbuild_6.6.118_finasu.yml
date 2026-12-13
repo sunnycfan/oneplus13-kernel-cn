@@ -67,6 +67,8 @@ jobs:
     outputs:
       ksuver: ${{ steps.ksu_version.outputs.ksuver }}
       ak3name: ${{ steps.create_zip.outputs.ak3name }}
+      susfsver: ${{ steps.susfs_patch.outputs.susfsver }}
+      susfscommit: ${{ steps.susfs_patch.outputs.susfscommit }}
     permissions:
       actions: write
       contents: read
@@ -119,6 +121,12 @@ jobs:
             sed -i 's/ -dirty//g' "$f"
             sed -i '$i res=$(echo "$res" | sed '\''s/-dirty//g'\'')' "$f"
           done
+
+      - name: 输入校验（kernel_suffix 防不可见字符注入）
+        run: |
+          echo "正在校验输入参数..."
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/check_unicode_format.py -O check_unicode_format.py && \
+          python3 check_unicode_format.py "${{ github.event.inputs.kernel_suffix }}" kernel_suffix || exit 1
 
       - name: 配置ccache目录
         run: |
@@ -209,11 +217,21 @@ jobs:
           echo "FinaSU 内核树集成完成"
 
       - name: 应用 SUSFS 内核补丁（susfs4oki 内核侧）
+        id: susfs_patch
         if: inputs.susfs_enable
         run: |
           cd kernel_workspace
           echo "正在添加susfs内核侧补丁（FinaSU 自带 KSU 侧接口层，无需 10_enable_susfs_for_ksu）..."
           git clone --depth=1 https://github.com/sunnycfan/susfs4oki.git susfs4ksu -b oki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}
+          SUSFS_COMMIT=$(cd susfs4ksu && git rev-parse HEAD)
+          SUSFS_VERSION=$(grep -m1 -oE '#define SUSFS_VERSION[[:space:]]+"?[0-9.]+"?' susfs4ksu/kernel_patches/include/linux/susfs_def.h 2>/dev/null | grep -oE '[0-9.]+' | head -1)
+          if [[ -z "$SUSFS_VERSION" ]]; then SUSFS_VERSION=$(grep -rm1 -oE 'SUSFS_VERSION[[:space:]]+"?[0-9.]+"?' susfs4ksu --include=*.h 2>/dev/null | grep -oE '[0-9.]+' | head -1); fi
+          echo "SUSFS 提交: $SUSFS_COMMIT"
+          echo "SUSFS 版本: $SUSFS_VERSION"
+          echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> $GITHUB_ENV
+          echo "SUSFS_VERSION=$SUSFS_VERSION" >> $GITHUB_ENV
+          echo "susfsver=$SUSFS_VERSION" >> $GITHUB_OUTPUT
+          echo "susfscommit=$SUSFS_COMMIT" >> $GITHUB_OUTPUT
           cp ./susfs4ksu/kernel_patches/50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch ./common/
           cp ./susfs4ksu/kernel_patches/fs/* ./common/fs/
           cp ./susfs4ksu/kernel_patches/include/linux/* ./common/include/linux/
@@ -423,15 +441,10 @@ jobs:
           sed -i 's/${scm_version}//' ./common/scripts/setlocalversion
           echo "CONFIG_LOCALVERSION_AUTO=n" >> ./common/arch/arm64/configs/gki_defconfig
 
-      - name: 补丁完整性门禁（任何 .rej 即失败，杜绝静默失败）
+      - name: 补丁完整性门禁（升级版：硬失败 + 已知漂移诊断）
         run: |
-          REJ=$(find kernel_workspace -name '*.rej' | head -50)
-          if [[ -n "$REJ" ]]; then
-            echo "❌ 发现补丁拒绝文件（静默失败）："
-            echo "$REJ"
-            exit 1
-          fi
-          echo "✅ 补丁完整性检查通过：无 .rej 残留"
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/rejects_gate.py -O rejects_gate.py && \
+          python3 rejects_gate.py kernel_workspace
 
       - name: 构建内核
         run: |
@@ -552,6 +565,12 @@ jobs:
           fi
           echo "✅ 全部配置断言通过"
 
+      - name: ABI/KMI 符号 CRC 门禁（第三道闸：官方导出符号比对）
+        run: |
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/abi_kmi_check.py -O abi_kmi_check.py && \
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/kmi_benign.txt -O kmi_benign.txt && \
+          python3 abi_kmi_check.py kernel_workspace "$(pwd)/kmi_benign.txt"
+
       - name: 保存新的 ccache 缓存
         if: inputs.ccache_update || steps.ccache-restore.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
@@ -588,6 +607,7 @@ jobs:
           echo "Kernel Ver: $FULL_VERSION" >> ./ak3.log
           echo "KSU Branch: ${KSU_TYPENAME}" >> ./ak3.log
           echo "KSU Ver: ${{ env.KSUVER }}（tag ${{ env.FINASU_TAG }}）" >> ./ak3.log
+          echo "SUSFS Ver: ${SUSFS_VERSION:-N/A} (commit ${SUSFS_COMMIT:-N/A})" >> ./ak3.log
           echo "susfs: ${{ github.event.inputs.susfs_enable }}" >> ./ak3.log
           echo "IPset: ${{ github.event.inputs.better_net }}" >> ./ak3.log
           BBR_STR="false"
@@ -666,6 +686,9 @@ jobs:
           - BBR 拥塞控制: ${{ github.event.inputs.bbr_enable == 'false' && 'false' || (github.event.inputs.bbr_enable == 'default' && 'default（替代 CUBIC）') || '已加入（默认 CUBIC）' }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
+          - SUSFS 版本: ${{ needs.build.outputs.susfsver || 'N/A' }}（commit `${{ needs.build.outputs.susfscommit }}`）
+          - ABI/KMI 门禁: 官方 GKI 导出符号 CRC 全量比对通过
+          - 补丁完整性门禁: .rej 零残留（硬失败）
 
           ### 🔧 刷写须知（本构建线的固定流程）
           1. **刷写前务必先备份当前 boot**：先备份当前槽位 boot 分区并异地保存。
@@ -678,6 +701,20 @@ jobs:
 
           RELEASE_TITLE="${{ env.TAG_HEAD }}-${{ env.KERNEL_VERSION }}.${{ env.SUB_VERSION }}"
           echo "RELEASE_TITLE=$RELEASE_TITLE" >> $GITHUB_ENV
+          # 发布资产校验：必须恰好存在一个 AK3 zip 且文件名与构建输出一致
+          ZIP_COUNT=$(find release_zips -maxdepth 1 -name 'AnyKernel3_*.zip' | wc -l)
+          if [[ "$ZIP_COUNT" -ne 1 ]]; then
+            echo "❌ 发布资产校验失败：预期 1 个 zip，实际 $ZIP_COUNT 个"
+            find release_zips -maxdepth 1 -type f | head -20
+            exit 1
+          fi
+          EXPECTED="${{ needs.build.outputs.ak3name }}"
+          ACTUAL=$(basename "$(find release_zips -maxdepth 1 -name 'AnyKernel3_*.zip' | head -1)")
+          if [[ "$ACTUAL" != "$EXPECTED" ]]; then
+            echo "❌ 发布资产校验失败：预期 $EXPECTED，实际 $ACTUAL"
+            exit 1
+          fi
+          echo "✅ 发布资产校验通过：$ACTUAL"
           gh release create "${{ env.TAG_HEAD }}-${{ env.TIME }}" \
             --repo "${{ github.repository }}" \
             --title "$RELEASE_TITLE" \

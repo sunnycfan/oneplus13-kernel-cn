@@ -1,5 +1,7 @@
 # 一加 13 国行内核构建线
 
+![公告](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fsunnycfan%2Foneplus13-kernel-cn%2Fmain%2Fnotice.json&query=%24.notice&label=公告&color=blue) ![License](https://img.shields.io/badge/License-GPL%20v2-orange.svg?logo=gnu)
+
 一加 13（PJZ110，骁龙 8 Elite / SM8750）**ColorOS 17 国行**自建内核构建控制仓。
 产物为 AnyKernel3 刷机包（仅替换 boot 分区）：内核 6.6.118，三条管理器线——BakaSU 主线（含 susfs + KPatch-Next 修补）、SukiSU-Nova 备用线、FinaSU 备用线。
 
