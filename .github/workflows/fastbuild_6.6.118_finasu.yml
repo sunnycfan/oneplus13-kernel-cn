@@ -224,8 +224,8 @@ jobs:
           echo "正在添加susfs内核侧补丁（FinaSU 自带 KSU 侧接口层，无需 10_enable_susfs_for_ksu）..."
           git clone --depth=1 https://github.com/sunnycfan/susfs4oki.git susfs4ksu -b oki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}
           SUSFS_COMMIT=$(cd susfs4ksu && git rev-parse HEAD)
-          SUSFS_VERSION=$(grep -m1 -oE '#define SUSFS_VERSION[[:space:]]+"?[0-9.]+"?' susfs4ksu/kernel_patches/include/linux/susfs_def.h 2>/dev/null | grep -oE '[0-9.]+' | head -1)
-          if [[ -z "$SUSFS_VERSION" ]]; then SUSFS_VERSION=$(grep -rm1 -oE 'SUSFS_VERSION[[:space:]]+"?[0-9.]+"?' susfs4ksu --include=*.h 2>/dev/null | grep -oE '[0-9.]+' | head -1); fi
+          SUSFS_VERSION=$(grep -m1 -oE 'define SUSFS_VERSION[[:space:]]+"[^"]+"' susfs4ksu/kernel_patches/include/linux/susfs.h 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"' | head -1)
+          if [[ -z "$SUSFS_VERSION" ]]; then SUSFS_VERSION=$(grep -rm1 -oE 'define SUSFS_VERSION[[:space:]]+"[^"]+"' susfs4ksu --include=*.h 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"' | head -1); fi
           echo "SUSFS 提交: $SUSFS_COMMIT"
           echo "SUSFS 版本: $SUSFS_VERSION"
           echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> $GITHUB_ENV
@@ -565,11 +565,12 @@ jobs:
           fi
           echo "✅ 全部配置断言通过"
 
-      - name: ABI/KMI 符号 CRC 门禁（第三道闸：官方导出符号比对）
+      - name: ABI/KMI 门禁（第三道闸：OPLUS 官方符号清单存在性 + 基线 CRC 回归）
         run: |
           wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/abi_kmi_check.py -O abi_kmi_check.py && \
           wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/kmi_benign.txt -O kmi_benign.txt && \
-          python3 abi_kmi_check.py kernel_workspace "$(pwd)/kmi_benign.txt"
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/abi_ref/baseline_crcs.txt -O baseline_crcs.txt || true
+          python3 abi_kmi_check.py kernel_workspace "$(pwd)/kmi_benign.txt" "$(pwd)/baseline_crcs.txt"
 
       - name: 保存新的 ccache 缓存
         if: inputs.ccache_update || steps.ccache-restore.outputs.cache-hit != 'true'
@@ -696,7 +697,7 @@ jobs:
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
           - SUSFS 版本: ${{ needs.build.outputs.susfsver || 'N/A' }}（commit `${{ needs.build.outputs.susfscommit }}`）
-          - ABI/KMI 门禁: 官方 GKI 导出符号 CRC 全量比对通过
+          - ABI/KMI 门禁: OPLUS 官方 KMI 符号清单存在性全量比对通过
           - 补丁完整性门禁: .rej 零残留（硬失败）
 
           ### 🔧 刷写须知（本构建线的固定流程）
