@@ -58,6 +58,13 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 4. `anykernel.sh` 中 `BLOCK=boot`（只刷 boot 分区）
 5. KPM=true 时顶层 `kpn.zip` 存在且可解压
 
+### 构建门禁（三线同步，发布前强制）
+
+1. **补丁完整性门禁**：任何补丁拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
+2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效
+3. **ABI/KMI 门禁**：与官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`）逐一比对，缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；另设基线 CRC 快照回归（真机验证后入库启用）
+4. 发布侧硬闸：SUSFS 版本提取为空禁止发布；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致
+
 ### 刷写固定流程
 
 1. **刷前必备份**：备份当前槽位 boot 并异地保存
@@ -84,7 +91,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 - KSU 侧：SukiSU-Nova **官方 Forgejo 主仓**（`git.zako.shirkneko.top`，跟随 main 最新提交，构建时自动带最新）——版本码与官方最新管理器同步
 - SUSFS：由 SukiSU-Nova 管理器**运行时加载 LKM** 提供，构建时无内核侧 susfs 补丁/开关
 - KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
-- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
+- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-nova-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
 - 配套管理器：SukiSU-Nova Manager（官方下载 https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci；GitHub 镜像 https://github.com/SukiSU-Nova/SukiSU-Nova/releases）
 
@@ -105,7 +112,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 - KSU 侧：FinaSU **官方 GitHub 主仓**（`LyraVoid/FinaSU`，固定版本 `v2.0.2`）——版本码与官方同版本管理器同步
 - SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`KSU_HOOK_SUSFS_INLINE`）
 - KPM：FinaSU 自身不含 KPM，本线不提供
-- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性门禁与配置断言门禁
+- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-finasu-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
 - 配套管理器：FinaSU Manager（https://github.com/LyraVoid/FinaSU/releases）
 
