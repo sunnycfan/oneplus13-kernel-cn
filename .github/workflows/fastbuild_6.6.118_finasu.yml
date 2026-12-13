@@ -666,6 +666,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          # SUSFS 发布硬门禁：开启 susfs 但版本提取为空 → 禁止发布（防发布错版本）
+          if [[ "${{ github.event.inputs.susfs_enable }}" == "true" ]]; then
+            SUSFS_V="${{ needs.build.outputs.susfsver }}"
+            if [[ -z "$SUSFS_V" || "$SUSFS_V" == "N/A" ]]; then
+              echo "❌ SUSFS 版本提取为空，禁止发布（上游版本定义可能变更，需人工核查）"
+              exit 1
+            fi
+            echo "✅ SUSFS 发布门禁通过：版本 $SUSFS_V（commit ${{ needs.build.outputs.susfscommit }}）"
+          fi
           cat << 'EOF' > release_notes.md
           ### 📱 一加 13 · ColorOS 17 国行内核 | FinaSU 备用线
 
