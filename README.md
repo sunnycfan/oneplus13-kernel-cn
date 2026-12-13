@@ -68,13 +68,13 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ### 本机实测记录（仅保留最新）
 
-**2026-12-10 · BakaSU 35307**
+**2026-12-13 · BakaSU 35308**
 
-- **刷写**：boot_a（当前槽位 _a）AK3 直刷，ZIP SHA `776f873b…`；boot 头 HEADER_VER 4、无 ramdisk；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（35306）已备份 123 云盘并回读校验通过
-- **开机与配对**：一次开机成功；内核驱动 `v4.2.0-rc3-dca70aef@BakaSU (35307/6)` 与管理器 `v4.2.0-rc3 (35307/6)` 版本码一致；SuSFS v2.4.0；SELinux 强制执行；24 超级用户 / 19 模块正常
+- **刷写**：boot_a（当前槽位 _a）AK3 直刷，ZIP SHA `bfd42640…`；boot 头 HEADER_VER 4、无 ramdisk；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（35307）已备份 123 云盘并回读校验通过（`zip_sha256 3de95063…`）
+- **开机与配对**：一次开机成功；内核驱动 `v4.2.0-rc3-ee6f4c6d@BakaSU (35308/6)` 与管理器 `v4.2.0-rc3 (35308/6)` 版本码一致；SuSFS v2.4.0；SELinux 强制执行；22 超级用户 / 16 模块正常
 - **模块加载**：dmesg 无 disagrees / unknown symbol / vermagic / 加载失败类错误；`/proc/modules` 计数 694
 - **功能验证**：重启后默认拥塞控制实测 `bbr`；内核版本串 `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k` 与 vendor vermagic 一致
-- **构建溯源**：Release `oneplus13-cn-build-261210091314` / Run `48445854579`；补丁门禁 `.rej`=0；BakaSU 上游 `dca70ae`（#703）；官方源码 `e1b346b`
+- **构建溯源**：Release `oneplus13-cn-build-261213194519` / Run `49104851627`；新门禁全绿：ABI Tier 1 官方 KMI 605 符号全导出、`.rej`=0、配置断言通过、SUSFS `v2.4.0 (c0968db1)` 硬闸通过；BakaSU 上游 `ee6f4c6d`（#682）；官方源码 `e1b346b`
 
 ## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
 
