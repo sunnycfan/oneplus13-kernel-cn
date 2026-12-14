@@ -62,7 +62,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 1. **补丁完整性门禁**：任何补丁步骤非零退出或产生拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
 2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效
-3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-14 真机验证后启用），后续构建执行 CRC 回归；无基线时只生成候选，不记为通过
+3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-14 真机验证后启用），后续构建执行 CRC 回归；基线缺失、为空或下载失败即硬失败
 4. 发布侧硬闸：SUSFS 版本提取为空禁止发布；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致；Release 标签绑定本次构建提交
 5. **成品回读**：打包后与发布前分别校验 ZIP 完整性、Image 版本串与 ARM64 头、`BLOCK=boot`、机型/版本校验、`kpn.zip` 与 ZIP 注释字段
 

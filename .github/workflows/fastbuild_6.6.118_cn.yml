@@ -643,12 +643,8 @@ jobs:
           [ -s abi_kmi_check.py ] || { echo "❌ abi_kmi_check.py 为空"; exit 1; }
           wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/kmi_benign.txt -O kmi_benign.txt || { echo "❌ 无法下载 kmi_benign.txt"; exit 1; }
           [ -s kmi_benign.txt ] || { echo "❌ kmi_benign.txt 为空"; exit 1; }
-          if wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/abi_ref/baseline_crcs.txt -O baseline_crcs.txt; then
-            [ -s baseline_crcs.txt ] || { echo "❌ 基线快照为空"; exit 1; }
-          else
-            rm -f baseline_crcs.txt
-            echo "ℹ️ 未提供基线快照，Tier 2 将生成候选"
-          fi
+          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/abi_ref/baseline_crcs.txt -O baseline_crcs.txt || { echo "❌ 无法下载 ABI 基线快照"; exit 1; }
+          [ -s baseline_crcs.txt ] || { echo "❌ 基线快照为空"; exit 1; }
           python3 abi_kmi_check.py kernel_workspace "$(pwd)/kmi_benign.txt" "$(pwd)/baseline_crcs.txt"
 
       - name: 上传 ABI CRC 候选快照
