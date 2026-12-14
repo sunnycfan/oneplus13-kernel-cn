@@ -62,7 +62,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 1. **补丁完整性门禁**：任何补丁步骤非零退出或产生拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
 2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效
-3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照回归在无基线时只生成候选（真机验证后入库启用）
+3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-14 真机验证后启用），后续构建执行 CRC 回归；无基线时只生成候选，不记为通过
 4. 发布侧硬闸：SUSFS 版本提取为空禁止发布；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致；Release 标签绑定本次构建提交
 5. **成品回读**：打包后与发布前分别校验 ZIP 完整性、Image 版本串与 ARM64 头、`BLOCK=boot`、机型/版本校验、`kpn.zip` 与 ZIP 注释字段
 
@@ -76,13 +76,13 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ### 本机实测记录（仅保留最新）
 
-**2026-12-13 · BakaSU 35308**
+**2026-12-14 · BakaSU 35308（控制仓 3d15692）**
 
-- **刷写**：boot_a（当前槽位 _a）AK3 直刷，ZIP SHA `bfd42640…`；boot 头 HEADER_VER 4、无 ramdisk；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（35307）已备份 123 云盘并回读校验通过（`zip_sha256 3de95063…`）
-- **开机与配对**：一次开机成功；内核驱动 `v4.2.0-rc3-ee6f4c6d@BakaSU (35308/6)` 与管理器 `v4.2.0-rc3 (35308/6)` 版本码一致；SuSFS v2.4.0；SELinux 强制执行；22 超级用户 / 16 模块正常
-- **模块加载**：dmesg 无 disagrees / unknown symbol / vermagic / 加载失败类错误；`/proc/modules` 计数 694
-- **功能验证**：重启后默认拥塞控制实测 `bbr`；内核版本串 `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k` 与 vendor vermagic 一致
-- **构建溯源**：Release `oneplus13-cn-build-261213194519` / Run `49104851627`；新门禁全绿：ABI Tier 1 官方 KMI 605 符号全导出、`.rej`=0、配置断言通过、SUSFS `v2.4.0 (c0968db1)` 硬闸通过；BakaSU 上游 `ee6f4c6d`（#682）；官方源码 `e1b346b`
+- **刷写**：boot_a（当前槽位 _a）AK3 直刷，ZIP SHA `312f104d…`；boot 头 HEADER_VER 4、无 ramdisk；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（2026-12-13 构建）已备份 123 云盘并回读校验通过（`zip_sha256 6ba750f9…`，`boot_sha256 fcbf8158…`）
+- **开机与配对**：一次开机成功；内核构建时间 `Mon Dec 14 17:31:18 CST 2026`；BakaSU 内核驱动 `v4.2.0-rc3-ee6f4c6d@BakaSU (35308/6)` 与管理器 `(35308/6)` 版本码一致；22 超级用户 / 16 模块正常
+- **模块加载**：`/proc/modules` 计数 694；dmesg 无 disagrees / unknown symbol / vermagic / 模块加载失败类错误；KPatch-Next 状态 active；仅有刷前已存在的 cnss Soft SKU 文件提示
+- **功能验证**：重启后默认拥塞控制实测 `bbr`；baseband_guard 在 dmesg 有活跃拦截记录；zram 支持 zstd；运行内核版本串 `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k` 与本次产物一致
+- **构建溯源**：Release `oneplus13-cn-build-261214173149` / Run `49254295297`；新门禁全绿：配置断言通过、ABI Tier 1 官方 KMI 605 符号全导出、`.rej`=0、SUSFS `v2.4.0 (c0968db1)` 硬闸通过、打包/发布成品回读通过；本次真机验证后已将主线 ABI Tier 2 候选（16,450 个导出符号，SHA `bc865566…`）入库为 `other_allowlist/abi_ref/baseline_crcs.txt`；BakaSU 上游 `ee6f4c6d`（#682）；官方源码 `e1b346b`
 
 ## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
 
