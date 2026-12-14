@@ -1,143 +1,192 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """ABI/KMI 门禁（第三道闸）。
-Tier 1 · 官方符号清单存在性：OnePlusOSS 源码自带的 android/abi_gki_aarch64 与
-  abi_gki_aarch64_oplus 是 OPLUS KMI 符号清单（[abi_symbol_list] 格式，仅名字）。
-  逐一核对我们构建的 out/vmlinux 是否仍导出全部符号——vendor 模块 import 的符号
-  缺失即无法加载（可能不开机/无基带/无 WiFi）。缺失项须 allowlist 且附理由，否则失败。
-Tier 2 · 基线 CRC 回归：若仓库提供基线快照（other_allowlist/abi_ref/baseline_crcs.txt，
-  格式「符号名 8位CRC」，取自上次真机验证通过的内核），用 nm 提取本构建 __crc_* 与
-  基线比对，防补丁/配置漂移导致符号签名悄悄变化（GKI 结构体布局改动即 CRC 变化）。
-  基线缺失时跳过 Tier 2 并在产物目录生成候选快照（真机验证后人工入库）。
-说明：官方源未提供带 CRC 的 XML 与 extract_symbols 工具，故不宣称「官方 CRC 全量比对」。
+Tier 1 · 官方符号清单存在性：
+  OnePlusOSS 源码自带的 android/abi_gki_aarch64 与 android/abi_gki_aarch64_oplus
+  是 OPLUS KMI 符号清单（[abi_symbol_list] 格式，仅名单）。两份清单必须分别存在且非空；
+  用本次构建生成的 common/out/vmlinux.symvers 导出表逐一核对，缺失即失败
+  （除非在 allowlist 中并注明理由）。
+Tier 2 · 导出 CRC 回归：
+  CONFIG_MODVERSIONS=y 时从同一份 common/out/vmlinux.symvers 读取每个导出符号的 CRC，
+  与 other_allowlist/abi_ref/baseline_crcs.txt（「符号名 8位CRC」）比对，防止补丁/配置
+  漂移导致符号签名悄悄变化。基线缺失时只生成候选快照，不宣称 Tier 2 通过。
+说明：官方源未提供带 CRC 的 XML 或 extract_symbols 工具，不宣称「官方 CRC 全量比对」。
 用法: python3 abi_kmi_check.py <kernel_workspace> [allowlist] [baseline]
 """
-import sys
 import os
-import subprocess
+import re
+import sys
+
+OFFICIAL_FILES = ("abi_gki_aarch64", "abi_gki_aarch64_oplus")
+CRC8 = re.compile(r"^[0-9a-fA-F]{8}$")
 
 
-def read_symbol_list(path: str):
+class GateError(Exception):
+    pass
+
+
+def read_symbol_list(path):
     """[abi_symbol_list] 格式：跳过注释/空行/段头，取行首符号名。"""
     syms = set()
-    if not os.path.exists(path):
-        return syms
     with open(path, "r", errors="replace") as fp:
-        for line in fp:
-            line = line.strip()
-            if not line or line.startswith("#") or line.startswith("["):
+        for raw in fp:
+            line = raw.split("#", 1)[0].strip()
+            if not line or line.startswith("["):
                 continue
-            toks = line.split()
-            if toks:
-                syms.add(toks[0])
+            syms.add(line.split()[0])
     return syms
 
 
-def nm_defined(vmlinux: str):
-    out = subprocess.run(["nm", "--defined-only", vmlinux],
-                         capture_output=True, text=True, timeout=1800)
-    if out.returncode != 0:
-        raise RuntimeError(f"nm 失败 rc={out.returncode}")
-    return out.stdout.splitlines()
+def read_symvers(path):
+    """解析 out/vmlinux.symvers（modpost 生成的最终导出表）：
+    每行 0x<CRC>\\t<符号名>\\t<模块名>\\t<EXPORT 类型>。返回 {符号名: 8位CRC小写}。"""
+    exports = {}
+    with open(path, "r", errors="replace") as fp:
+        for lineno, raw in enumerate(fp, 1):
+            line = raw.strip()
+            if not line:
+                continue
+            toks = line.split()
+            if len(toks) < 3 or not toks[0].startswith("0x") or not CRC8.match(toks[0][2:]):
+                raise GateError(f"vmlinux.symvers 第 {lineno} 行格式异常: {line[:120]}")
+            exports[toks[1]] = toks[0][2:].lower()
+    return exports
 
 
-def exported_names(vmlinux: str):
-    names = set()
-    for line in nm_defined(vmlinux):
-        toks = line.split()
-        if len(toks) < 3:
-            continue
-        typ = toks[1]
-        if typ in ("T", "t", "D", "d", "R", "r", "B", "b", "W", "w",
-                   "A", "a", "V", "v", "G", "g", "S", "s"):
-            names.add(toks[2])
-    return names
-
-
-def crc_map(vmlinux: str):
-    """从 __crc_* 绝对符号提取导出符号 CRC。"""
-    crcs = {}
-    for line in nm_defined(vmlinux):
-        toks = line.split()
-        if len(toks) >= 3 and toks[1] in ("A", "a") and toks[2].startswith("__crc_"):
-            name = toks[2][len("__crc_"):]
-            crcs[name] = toks[0][-8:].lower()
-    return crcs
-
-
-def load_allowlist(path: str):
+def load_allowlist(path):
     allow = set()
     if path and os.path.exists(path):
         with open(path, "r", errors="replace") as fp:
-            for line in fp:
-                line = line.split("#", 1)[0].strip()
+            for raw in fp:
+                line = raw.split("#", 1)[0].strip()
                 if line:
-                    allow.add(line)
+                    allow.add(line.split()[0])
     return allow
 
 
-def main(ws: str, allowlist_path: str, baseline_path: str) -> int:
-    base = os.path.join(ws, "common", "android")
-    vmlinux = os.path.join(ws, "common", "out", "vmlinux")
+def read_config(path):
+    values = {}
+    if not os.path.exists(path):
+        return values
+    with open(path, "r", errors="replace") as fp:
+        for raw in fp:
+            line = raw.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            values[key] = val.strip()
+    return values
+
+
+def load_baseline(path):
+    base = {}
+    with open(path, "r", errors="replace") as fp:
+        for lineno, raw in enumerate(fp, 1):
+            line = raw.split("#", 1)[0].strip()
+            if not line:
+                continue
+            toks = line.split()
+            if len(toks) != 2 or not CRC8.match(toks[1]):
+                raise GateError(f"基线快照第 {lineno} 行格式异常（应为「符号名 8位CRC」）: {line[:120]}")
+            name, crc = toks[0], toks[1].lower()
+            if name in base:
+                raise GateError(f"基线快照存在重复符号: {name}")
+            base[name] = crc
+    if not base:
+        raise GateError("基线快照为空（应为「符号名 8位CRC」列表）")
+    return base
+
+
+def main(ws, allowlist_path, baseline_path):
+    common = os.path.join(ws, "common")
+    out_dir = os.path.join(common, "out")
+    vmlinux = os.path.join(out_dir, "vmlinux")
+    symvers = os.path.join(out_dir, "vmlinux.symvers")
+    config = os.path.join(out_dir, ".config")
     if not os.path.exists(vmlinux):
         print(f"❌ ABI 门禁前置文件缺失: {vmlinux}")
         return 1
+    if not os.path.exists(symvers):
+        print(f"❌ ABI 门禁前置文件缺失: {symvers}")
+        return 1
 
     official = set()
-    for f in ("abi_gki_aarch64", "abi_gki_aarch64_oplus"):
-        official |= read_symbol_list(os.path.join(base, f))
+    for fname in OFFICIAL_FILES:
+        path = os.path.join(common, "android", fname)
+        if not os.path.exists(path):
+            print(f"❌ ABI 门禁：官方符号清单缺失: {path}")
+            return 1
+        syms = read_symbol_list(path)
+        if not syms:
+            print(f"❌ ABI 门禁：官方符号清单为空: {path}")
+            return 1
+        print(f"官方符号清单 {fname}: {len(syms)} 个符号")
+        official |= syms
     if not official:
         print("❌ ABI 门禁：官方符号清单为空（源码分支异常？）")
         return 1
-    print(f"ABI 门禁 Tier 1：官方 KMI 符号清单 {len(official)} 个符号")
+
+    try:
+        exports = read_symvers(symvers)
+    except (GateError, OSError) as exc:
+        print(f"❌ ABI 门禁：无法读取导出表 {symvers}: {exc}")
+        return 1
+    if not exports:
+        print(f"❌ ABI 门禁：导出表为空: {symvers}")
+        return 1
+    print(f"ABI 门禁 Tier 1：官方 KMI 符号清单 {len(official)} 个符号；本次导出表 {len(exports)} 个符号")
 
     allow = load_allowlist(allowlist_path)
-    built = exported_names(vmlinux)
-    missing = sorted(s for s in official - built if s not in allow)
-    benign = sorted(s for s in official - built if s in allow)
+    exported = set(exports)
+    missing = sorted(s for s in official - exported if s not in allow)
+    benign = sorted(s for s in official - exported if s in allow)
     if benign:
         print(f"allowlist 豁免缺失 {len(benign)} 个：{', '.join(benign[:10])}")
     if missing:
-        print(f"❌ Tier 1 失败：官方清单中 {len(missing)} 个符号本构建未导出")
+        print(f"❌ Tier 1 失败：官方清单中 {len(missing)} 个符号未出现在本次导出表")
         for s in missing[:30]:
             print(f"  缺失: {s}")
         print("处理原则：查明根因（配置关闭/补丁移除），确属无害才可入 allowlist。")
         return 1
-    print(f"✅ Tier 1 通过：官方 {len(official)} 个符号全部导出")
+    print(f"✅ Tier 1 通过：官方 {len(official)} 个符号全部在本次导出表中")
 
-    crcs = crc_map(vmlinux)
-    if not crcs:
-        print("⚠️ Tier 2 跳过：本构建无 __crc_ 符号（CONFIG_MODVERSIONS 未生效？）")
+    cfg = read_config(config)
+    modversions = cfg.get("CONFIG_MODVERSIONS", "n")
+    if modversions != "y":
+        print(f"⚠️ Tier 2 跳过：CONFIG_MODVERSIONS 未启用（实际={modversions}）")
         return 0
+    crcs = {name: crc for name, crc in exports.items() if crc != "00000000"}
+    if not crcs:
+        print("❌ Tier 2 失败：CONFIG_MODVERSIONS=y 但导出表未解析到有效 CRC")
+        return 1
+
     if baseline_path and os.path.exists(baseline_path):
-        base_crcs = {}
-        with open(baseline_path, "r", errors="replace") as fp:
-            for line in fp:
-                line = line.split("#", 1)[0].strip()
-                if line:
-                    toks = line.split()
-                    if len(toks) == 2:
-                        base_crcs[toks[0]] = toks[1].lower()
-        changed = sorted(s for s in base_crcs if s not in allow and crcs.get(s) != base_crcs[s])
-        gone = sorted(s for s in base_crcs if s not in crcs and s not in allow)
+        try:
+            base = load_baseline(baseline_path)
+        except (GateError, OSError) as exc:
+            print(f"❌ Tier 2 基线快照无效: {exc}")
+            return 1
+        changed = sorted(s for s in base if s not in allow and s in crcs and crcs[s] != base[s])
+        gone = sorted(s for s in base if s not in allow and s not in crcs)
         if changed or gone:
-            print(f"❌ Tier 2 失败：与基线快照 {len(base_crcs)} 个符号比对，"
+            print(f"❌ Tier 2 失败：与基线快照 {len(base)} 个符号比对，"
                   f"CRC 变化 {len(changed)} 个、缺失 {len(gone)} 个")
             for s in changed[:20]:
-                print(f"  CRC 变化: {s} 基线 {base_crcs[s]} vs 本构建 {crcs[s]}")
+                print(f"  CRC 变化: {s} 基线 {base[s]} vs 本构建 {crcs[s]}")
             for s in gone[:20]:
-                print(f"  消失: {s}（基线 {base_crcs[s]}）")
+                print(f"  缺失: {s}（基线 {base[s]}）")
             print("处理原则：CRC 变化=符号签名变化，可能导致 vendor 模块拒绝加载；"
                   "必须查明根因（新补丁改结构体/头文件），确属无害才可入 allowlist。")
             return 1
-        print(f"✅ Tier 2 通过：与基线 {len(base_crcs)} 个符号 CRC 全部一致")
-    else:
-        cand = os.path.join(ws, "baseline_crcs_candidate.txt")
-        with open(cand, "w") as fp:
-            for name in sorted(crcs):
-                fp.write(f"{name} {crcs[name]}\n")
-        print(f"⚠️ Tier 2 无基线快照，已生成候选 {cand}（{len(crcs)} 个符号）。"
-              "真机验证本版本通过后，将候选提交为 other_allowlist/abi_ref/baseline_crcs.txt 即启用回归比对。")
+        print(f"✅ Tier 2 通过：与基线 {len(base)} 个符号 CRC 全部一致")
+        return 0
+
+    cand = os.path.join(ws, "baseline_crcs_candidate.txt")
+    with open(cand, "w", encoding="utf-8") as fp:
+        for name in sorted(crcs):
+            fp.write(f"{name} {crcs[name]}\n")
+    print(f"⚠️ Tier 2 未比对：未提供基线快照，已生成候选 {cand}（{len(crcs)} 个符号）。"
+          "真机验证本版本通过后，将候选提交为 other_allowlist/abi_ref/baseline_crcs.txt 即启用回归比对。")
     return 0
 
 

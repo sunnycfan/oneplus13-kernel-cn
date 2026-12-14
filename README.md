@@ -5,7 +5,7 @@
 一加 13（PJZ110，骁龙 8 Elite / SM8750）**ColorOS 17 国行**自建内核构建控制仓。
 产物为 AnyKernel3 刷机包（仅替换 boot 分区）：内核 6.6.118，三条管理器线——BakaSU 主线（含 susfs + KPatch-Next 修补）、SukiSU-Nova 备用线、FinaSU 备用线。
 
-除 KSU 管理器（BakaSU / SukiSU-Nova / FinaSU）与内核源码取自各自官方上游外，工具链与配套仓库全部自建，不依赖任何第三方构建项目。
+除 KSU 管理器（BakaSU / SukiSU-Nova / FinaSU）、内核源码与 KP-N 工具取自各自官方上游外，工具链与配套仓库全部自建，不依赖任何第三方构建项目。
 
 ## 构建线架构
 
@@ -21,7 +21,7 @@
 | 打包 | `sunnycfan/AnyKernel3` | 自建 fork |
 | 基带保护 | `sunnycfan/Baseband-guard` | 自建 fork |
 | KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip，主线） |
-| KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases（kptools / kpimg，主线） |
+| KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases，固定 tag `0.13.5-2`（kptools / kpimg，主线） |
 
 Actions 页三个工作流对应三种管理器（BakaSU 主线 / SukiSU-Nova 备用 / FinaSU 备用），各表单只含适配参数。
 
@@ -55,23 +55,24 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 1. ZIP 注释：Author/Repo/Run ID/Commit 与构建一致，10 项参数与锁定基线一致
 2. Image 内核版本串 = `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k`（与国行 vendor 模块 vermagic 一致）
 3. BakaSU 版本串（`v4.2.0-rc3-<commit>@BakaSU`，以构建日志为准）
-4. `anykernel.sh` 中 `BLOCK=boot`（只刷 boot 分区）
+4. `anykernel.sh` 中 `BLOCK=boot`（只刷 boot 分区），并启用机型与版本校验（PJZ110 / OP5D0DL1、Android 17）
 5. KPM=true 时顶层 `kpn.zip` 存在且可解压
 
 ### 构建门禁（三线同步，发布前强制）
 
-1. **补丁完整性门禁**：任何补丁拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
+1. **补丁完整性门禁**：任何补丁步骤非零退出或产生拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
 2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效
-3. **ABI/KMI 门禁**：与官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`）逐一比对，缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；另设基线 CRC 快照回归（真机验证后入库启用）
-4. 发布侧硬闸：SUSFS 版本提取为空禁止发布；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致
+3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照回归在无基线时只生成候选（真机验证后入库启用）
+4. 发布侧硬闸：SUSFS 版本提取为空禁止发布；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致；Release 标签绑定本次构建提交
+5. **成品回读**：打包后与发布前分别校验 ZIP 完整性、Image 版本串与 ARM64 头、`BLOCK=boot`、机型/版本校验、`kpn.zip` 与 ZIP 注释字段
 
 ### 刷写固定流程
 
 1. **刷前必备份**：备份当前槽位 boot 并异地保存
 2. 刷写：BakaSU 管理器「安装 → 刷写 AnyKernel3」选择 zip，或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
 3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
-4. 刷后：确认开机、root/zygisk/KP-N 正常
-5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 同一次构建 CI）。管理器下载：https://github.com/Baka-SU/BakaSU/releases
+4. 刷后：确认开机、root/zygisk/KP-N 正常（AK3 安装前会校验机型 PJZ110 / OP5D0DL1 与 Android 17，不匹配即中止、不写入）
+5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 最近一次成功 CI）。管理器下载：https://github.com/Baka-SU/BakaSU/releases
 
 ### 本机实测记录（仅保留最新）
 
@@ -93,7 +94,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 - KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
 - 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-nova-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
-- 配套管理器：SukiSU-Nova Manager（官方下载 https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci；GitHub 镜像 https://github.com/SukiSU-Nova/SukiSU-Nova/releases）
+- 配套管理器：SukiSU-Nova Manager（官方下载：<https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci>；GitHub 镜像：<https://github.com/SukiSU-Nova/SukiSU-Nova/releases>）
 
 触发构建：
 
@@ -114,7 +115,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 - KPM：FinaSU 自身不含 KPM，本线不提供
 - 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-finasu-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
-- 配套管理器：FinaSU Manager（https://github.com/LyraVoid/FinaSU/releases）
+- 配套管理器：FinaSU Manager（<https://github.com/LyraVoid/FinaSU/releases>）
 
 触发构建：
 

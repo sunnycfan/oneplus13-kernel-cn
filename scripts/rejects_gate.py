@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """补丁完整性门禁（升级版：硬失败 + 已知漂移诊断）。
-铁律：任何 .rej 一律 exit 1（与旧门禁一致，绝不软化）。
+铁律：任何 .rej 一律 exit 1；扫描目录不存在或遍历出错也 exit 1。
 升级点：逐 .rej 指纹匹配「已知漂移模式表」，输出可操作的修复建议；
 未命中已知模式 → 标记未知冲突并 dump 内容，仍硬失败。
 参照 huangdihd 白名单指纹思路，但我们不做自动注入——静默等价修复必须人工审查。
@@ -21,13 +21,29 @@ KNOWN = [
 
 
 def main(root: str) -> int:
+    root = os.path.abspath(root)
+    if not os.path.isdir(root):
+        print(f"❌ 补丁完整性门禁：扫描目录不存在: {root}")
+        return 1
+
     rejs = []
-    for dirpath, _, files in os.walk(root):
-        if "/.git" in dirpath:
-            continue
+    walk_errors = []
+
+    def onerror(err):
+        walk_errors.append(err)
+
+    for dirpath, dirnames, files in os.walk(root, onerror=onerror):
+        dirnames[:] = [d for d in dirnames if d != ".git"]
         for f in files:
             if f.endswith(".rej"):
                 rejs.append(os.path.join(dirpath, f))
+
+    if walk_errors:
+        print(f"❌ 补丁完整性门禁：遍历工作目录出错 {len(walk_errors)} 次，拒绝放行")
+        for err in walk_errors[:10]:
+            print(f"   {err}")
+        return 1
+
     if not rejs:
         print("✅ 补丁完整性检查通过：无 .rej 残留")
         return 0
