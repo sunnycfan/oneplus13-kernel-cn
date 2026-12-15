@@ -7,12 +7,15 @@ Tier 1 · 官方符号清单存在性：
   用本次构建生成的 common/out/vmlinux.symvers 导出表逐一核对，缺失即失败
   （除非在 allowlist 中并注明理由）。
 Tier 2 · 导出 CRC 回归：
-  CONFIG_MODVERSIONS=y 时从同一份 common/out/vmlinux.symvers 读取每个导出符号的 CRC，
-  与 other_allowlist/abi_ref/baseline_crcs.txt（「符号名 8位CRC」）比对，防止补丁/配置
-  漂移导致符号签名悄悄变化。基线缺失时只生成候选快照，不宣称 Tier 2 通过。
+  必须启用 CONFIG_MODVERSIONS=y，从同一份 common/out/vmlinux.symvers 读取每个导出
+  符号的 CRC，与 other_allowlist/abi_ref/baseline_crcs.txt（「符号名 8位CRC」）比对，
+  防止补丁/配置漂移导致符号签名悄悄变化。CONFIG_MODVERSIONS 关闭、基线为空、下载失败
+  或传入 --require-baseline 但基线缺失，一律硬失败；只有未传 --require-baseline 且未
+  提供基线时才生成候选快照，不宣称 Tier 2 通过。
 说明：官方源未提供带 CRC 的 XML 或 extract_symbols 工具，不宣称「官方 CRC 全量比对」。
-用法: python3 abi_kmi_check.py <kernel_workspace> [allowlist] [baseline]
+用法: python3 abi_kmi_check.py [-h] [--require-baseline] <kernel_workspace> [allowlist] [baseline]
 """
+import argparse
 import os
 import re
 import sys
@@ -49,7 +52,10 @@ def read_symvers(path):
             toks = line.split()
             if len(toks) < 3 or not toks[0].startswith("0x") or not CRC8.match(toks[0][2:]):
                 raise GateError(f"vmlinux.symvers 第 {lineno} 行格式异常: {line[:120]}")
-            exports[toks[1]] = toks[0][2:].lower()
+            name = toks[1]
+            if name in exports:
+                raise GateError(f"vmlinux.symvers 第 {lineno} 行导出符号重复: {name}")
+            exports[name] = toks[0][2:].lower()
     return exports
 
 
@@ -97,7 +103,7 @@ def load_baseline(path):
     return base
 
 
-def main(ws, allowlist_path, baseline_path):
+def main(ws, allowlist_path, baseline_path, require_baseline=False):
     common = os.path.join(ws, "common")
     out_dir = os.path.join(common, "out")
     vmlinux = os.path.join(out_dir, "vmlinux")
@@ -108,6 +114,12 @@ def main(ws, allowlist_path, baseline_path):
         return 1
     if not os.path.exists(symvers):
         print(f"❌ ABI 门禁前置文件缺失: {symvers}")
+        return 1
+    if not os.path.isfile(config):
+        print(f"❌ ABI 门禁前置文件缺失: {config}")
+        return 1
+    if require_baseline and not os.path.isfile(baseline_path):
+        print(f"❌ ABI 门禁：要求基线快照但文件缺失: {baseline_path}")
         return 1
 
     official = set()
@@ -151,10 +163,11 @@ def main(ws, allowlist_path, baseline_path):
     print(f"✅ Tier 1 通过：官方 {len(official)} 个符号全部在本次导出表中")
 
     cfg = read_config(config)
-    modversions = cfg.get("CONFIG_MODVERSIONS", "n")
+    modversions = cfg.get("CONFIG_MODVERSIONS", "未设置")
     if modversions != "y":
-        print(f"⚠️ Tier 2 跳过：CONFIG_MODVERSIONS 未启用（实际={modversions}）")
-        return 0
+        print(f"❌ Tier 2 失败：CONFIG_MODVERSIONS 必须为 y，实际={modversions}；"
+              "缺少 __crc_ 符号时禁止跳过或放行")
+        return 1
     crcs = {name: crc for name, crc in exports.items() if crc != "00000000"}
     if not crcs:
         print("❌ Tier 2 失败：CONFIG_MODVERSIONS=y 但导出表未解析到有效 CRC")
@@ -191,10 +204,13 @@ def main(ws, allowlist_path, baseline_path):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 2:
-        print(__doc__)
-        sys.exit(2)
-    ws = sys.argv[1]
-    allowlist = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ws, "..", "other_allowlist", "kmi_benign.txt")
-    baseline = sys.argv[3] if len(sys.argv) > 3 else os.path.join(ws, "..", "other_allowlist", "abi_ref", "baseline_crcs.txt")
-    sys.exit(main(ws, allowlist, baseline))
+    parser = argparse.ArgumentParser(description="ABI/KMI 门禁（Tier 1 名单 + Tier 2 导出 CRC 基线）")
+    parser.add_argument("--require-baseline", action="store_true", help="基线缺失即硬失败（CI 必须启用）")
+    parser.add_argument("ws")
+    parser.add_argument("allowlist", nargs="?")
+    parser.add_argument("baseline", nargs="?")
+    args = parser.parse_args()
+    ws = args.ws
+    allowlist = args.allowlist or os.path.join(ws, "..", "other_allowlist", "kmi_benign.txt")
+    baseline = args.baseline or os.path.join(ws, "..", "other_allowlist", "abi_ref", "baseline_crcs.txt")
+    sys.exit(main(ws, allowlist, baseline, args.require_baseline))

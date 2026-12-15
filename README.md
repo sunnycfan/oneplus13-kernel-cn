@@ -5,7 +5,7 @@
 一加 13（PJZ110，骁龙 8 Elite / SM8750）**ColorOS 17 国行**自建内核构建控制仓。
 产物为 AnyKernel3 刷机包（仅替换 boot 分区）：内核 6.6.118，三条管理器线——BakaSU 主线（含 susfs + KPatch-Next 修补）、SukiSU-Nova 备用线、FinaSU 备用线。
 
-除 KSU 管理器（BakaSU / SukiSU-Nova / FinaSU）、内核源码与 KP-N 工具取自各自官方上游外，工具链与配套仓库全部自建，不依赖任何第三方构建项目。
+除 KSU 管理器（BakaSU / SukiSU-Nova / FinaSU）、内核源码、工具链上游发行物与 KP-N 工具取自各自官方上游外，本仓维护构建流程、补丁整合、配置与门禁，不引入第三方成品内核或刷机包。
 
 ## 构建线架构
 
@@ -23,7 +23,7 @@
 | KP-N 模块包 | `sunnycfan/KPatch-Next` | 自建 fork，Release `build-141`（kpn.zip，主线） |
 | KP-N 工具 | `KernelSU-Next/KPatch-Next` | 官方 releases，固定 tag `0.13.5-2`（kptools / kpimg，主线） |
 
-Actions 页三个工作流对应三种管理器（BakaSU 主线 / SukiSU-Nova 备用 / FinaSU 备用），各表单只含适配参数。
+Actions 页三个工作流对应三种管理器（BakaSU 主线 / SukiSU-Nova 备用 / FinaSU 备用）；各表单只暴露该线可调参数，主线保留单值 `ksu_type` 锁定以防误选其它管理器。
 
 ## BakaSU 主线（真机验证）
 
@@ -61,10 +61,12 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 ### 构建门禁（三线同步，发布前强制）
 
 1. **补丁完整性门禁**：任何补丁步骤非零退出或产生拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
-2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效
-3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-14 真机验证后启用），后续构建执行 CRC 回归；基线缺失、为空或下载失败即硬失败
-4. 发布侧硬闸：SUSFS 版本提取为空禁止发布；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致；Release 标签绑定本次构建提交
-5. **成品回读**：打包后与发布前分别校验 ZIP 完整性、Image 版本串与 ARM64 头、`BLOCK=boot`、机型/版本校验、`kpn.zip` 与 ZIP 注释字段
+2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效，并强制 `CONFIG_MODVERSIONS=y`（关闭即硬失败，不允许跳过 Tier 2）
+3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-14 真机验证后启用）；后续构建在 `CONFIG_MODVERSIONS=y` 下执行 CRC 回归，MODVERSIONS 关闭、基线缺失/为空/下载失败、出现无效 CRC 均硬失败（不允许“跳过”视为通过）
+4. 发布侧硬闸：SUSFS 版本提取为空时构建阶段即失败，发布侧仍二次拦截；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致；Release 标签绑定本次构建提交；内核源码提交/日期由构建前锁定并写入 Release notes
+5. **成品回读**：打包后与发布前分别校验 ZIP 完整性、Image 版本串与 ARM64 头、`BLOCK=boot`、机型/版本校验、`kpn.zip`、ZIP 注释字段（含内核源码与 KSU 提交）
+6. **供应链与仓库自检**：控制仓由固定提交检出；Actions 全部固定完整提交 SHA；clang/build-tools 校验 SHA-256；KSU、AnyKernel3、Baseband-guard 与 FinaSU 标签锁定提交并回读；外部脚本校验摘要且不再管道执行；每次构建先运行 `scripts/repo_audit.py` 与门禁负向测试
+7. **管理器版本对齐门禁**：发布前核验 BakaSU 同一提交的 `Manager-release` 工件、SukiSU-Nova Codeberg `manager-ci` 的版本码与提交、FinaSU 固定 tag 的对应版本 APK；任一未就绪或版本不符即禁止发布
 
 ### 刷写固定流程
 
@@ -72,7 +74,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 2. 刷写：BakaSU 管理器「安装 → 刷写 AnyKernel3」选择 zip，或 HorizonKernelFlasher；只刷当前槽位，刷后不自动重启
 3. 刷写界面选择 zip 后直接「下一步」；高级选项保持默认（勿开启「不要安装 ksud」）。KPM 已随包内置（顶层 kpn.zip），无任何额外选择
 4. 刷后：确认开机、root/zygisk/KP-N 正常（AK3 安装前会校验机型 PJZ110 / OP5D0DL1 与 Android 17，不匹配即中止、不写入）
-5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK（取自 BakaSU 最近一次成功 CI）。管理器下载：https://github.com/Baka-SU/BakaSU/releases
+5. 配套管理器：每版 release notes 会标注本次构建的 BakaSU 版本码；请使用**版本码一致**的 BakaSU Manager APK。官方 Releases 中只有版本码匹配时才可直接取用；若 Releases 尚未包含该版本，请取 BakaSU 官方最近一次成功的管理器 CI 构建产物，勿混用旧版本。上游 Releases：https://github.com/Baka-SU/BakaSU/releases
 
 ### 本机实测记录（仅保留最新）
 
@@ -89,7 +91,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 > ⚠️ 本线为备用线，维护者**未在一加 13 真机刷入测试**。fork 使用者如需 SukiSU-Nova 请自行测试并承担风险。
 
 - 工作流：`fastbuild_6.6.118_nova.yml`
-- KSU 侧：SukiSU-Nova **官方 Forgejo 主仓**（`git.zako.shirkneko.top`，跟随 main 最新提交，构建时自动带最新）——版本码与官方最新管理器同步
+- KSU 侧：SukiSU-Nova **官方 Forgejo 主仓**（`git.zako.shirkneko.top:20004`，跟随 main 最新提交并在构建时锁定提交）——版本码与官方最新管理器同步
 - SUSFS：由 SukiSU-Nova 管理器**运行时加载 LKM** 提供，构建时无内核侧 susfs 补丁/开关
 - KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
 - 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
@@ -111,7 +113,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 
 - 工作流：`fastbuild_6.6.118_finasu.yml`
 - KSU 侧：FinaSU **官方 GitHub 主仓**（`LyraVoid/FinaSU`，固定版本 `v2.0.4`）——版本码与官方同版本管理器同步
-- SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`KSU_HOOK_SUSFS_INLINE`）
+- SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`CONFIG_KSU_HOOK_SUSFS_INLINE`）
 - KPM：FinaSU 自身不含 KPM，本线不提供
 - 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-finasu-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」

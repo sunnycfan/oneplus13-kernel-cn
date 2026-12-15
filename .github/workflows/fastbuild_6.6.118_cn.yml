@@ -8,6 +8,15 @@ env:
   KERNEL_NAME: 'android15-8-g29d86c5fc9dd-abogki428889875-4k'
   CCACHE_KEY: ccache-ecsv4-6.6.118
   BUILD_LINE: bakasu
+  BAKASU_SETUP_SHA256: a2aa30891ea57592abe0e4fb871205a7fdafb0548644d4666a4dd9d30bfce8a4
+  # 外部依赖锁定（修改前必须人工复核；scripts/repo_audit.py 强制校验）
+  KERNEL_SRC_REPO: sunnycfan/android_kernel_common_oneplus_sm8750
+  KERNEL_SRC_BRANCH: oneplus/sm8750_b_16.0.0_oneplus_13
+  CLANG_SHA256: 1221635c13d02c5f0c8abb93f38f5d43f5e2f86906ae2e18894ce63e90264164
+  BUILD_TOOLS_SHA256: 9a1a48cdbaababdfbbec9bee06198c60eb12369188b0f24428fb790c488d00ec
+  ANYKERNEL3_COMMIT: bef869c3eb546658ff8d8e6d1059085ccf456c24
+  BBG_COMMIT: a5b57f15d6b597a1bd157c42330fe80020b1d628
+  BBG_SETUP_SHA256: efeb4cbeeba59fc6207657a3834fe9850abe9741ac7080f299c8d5fe552bec57
 
 on:
   workflow_dispatch:
@@ -73,11 +82,19 @@ on:
         type: string
         default: ''
 
+concurrency:
+  group: kernel-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 180
     outputs:
       ksuver: ${{ steps.ksu_version.outputs.ksuver }}
+      ksucommit: ${{ steps.ksu_version.outputs.ksucommit }}
+      kernel_src_sha: ${{ steps.source_ref.outputs.sha }}
+      kernel_src_date: ${{ steps.source_ref.outputs.date }}
       ak3name: ${{ steps.create_zip.outputs.ak3name }}
       susfsver: ${{ steps.susfs_patch.outputs.susfsver }}
       susfscommit: ${{ steps.susfs_patch.outputs.susfscommit }}
@@ -87,6 +104,30 @@ jobs:
       actions: write
       contents: read
     steps:
+      - name: 检出构建控制仓（锁定本次提交）
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v6
+        with:
+          persist-credentials: false
+      - name: 仓库一致性自检
+        run: |
+          python3 scripts/repo_audit.py
+          python3 -m unittest discover -s tests -v
+      - name: 锁定内核源码提交
+        id: source_ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          SRC_LINE="$(git ls-remote "https://github.com/${KERNEL_SRC_REPO}.git" "refs/heads/${KERNEL_SRC_BRANCH}")"
+          SRC_SHA="${SRC_LINE%%[[:space:]]*}"
+          [[ "$SRC_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "❌ 无法解析内核源码分支提交"; exit 1; }
+          SRC_DATE="$(gh api "repos/${KERNEL_SRC_REPO}/commits/${SRC_SHA}" --jq '.commit.committer.date | split("T")[0]')"
+          [[ "$SRC_DATE" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "❌ 无法解析内核源码提交日期: $SRC_DATE"; exit 1; }
+          echo "sha=$SRC_SHA" >> "$GITHUB_OUTPUT"
+          echo "date=$SRC_DATE" >> "$GITHUB_OUTPUT"
+          echo "KERNEL_SRC_SHA=$SRC_SHA" >> "$GITHUB_ENV"
+          echo "KERNEL_SRC_DATE=$SRC_DATE" >> "$GITHUB_ENV"
+          echo "内核源码锁定: $SRC_SHA ($SRC_DATE)"
       - name: 安装环境依赖+初始化源码仓库及llvm-Clang18工具链
         run: |
           rm -rf kernel_workspace
@@ -106,28 +147,31 @@ jobs:
           #sudo apt-get install -y --no-install-recommends curl bison flex make binutils git perl gcc python3 python-is-python3 bc libssl-dev libelf-dev zip unzip ccache
           
           #使用最新版ccache-ECS（特化优化内核编译缓存，大幅提升二次不同配置编译速度）
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/lib/ccache-x86-64 -O ccache &&
+          cp "$GITHUB_WORKSPACE/lib/ccache-x86-64" "ccache" &&
           sudo cp -f ./ccache /usr/bin/ccache &&
           sudo chmod +x /usr/bin/ccache &&
           rm -f ./ccache &
           CCACHE_PID=$!
           
           echo "正在克隆源码仓库..."
-          aria2c -s16 -x16 -k1M https://github.com/sunnycfan/android_kernel_common_oneplus_sm8750/archive/refs/heads/oneplus/sm8750_b_16.0.0_oneplus_13.zip -o common.zip && 
-          unzip -q common.zip && 
-          mv "android_kernel_common_oneplus_sm8750-oneplus-sm8750_b_16.0.0_oneplus_13" common &&
+          KERNEL_SRC_SHA="${{ steps.source_ref.outputs.sha }}"
+          aria2c -s16 -x16 -k1M "https://github.com/${KERNEL_SRC_REPO}/archive/${KERNEL_SRC_SHA}.zip" -o common.zip &&
+          unzip -q common.zip &&
+          mv "android_kernel_common_oneplus_sm8750-${KERNEL_SRC_SHA}" common &&
           rm -rf common.zip &
           SRC_PID=$!
           
           echo "正在克隆llvm-clang18工具链..." &&
           mkdir -p clang18 &&
           aria2c -s16 -x16 -k1M https://github.com/sunnycfan/sm8750-toolchain/releases/download/LLVM-Clang18-r510928/clang-r510928.zip -o clang.zip &&
+          echo "${CLANG_SHA256}  clang.zip" | sha256sum -c - &&
           unzip -q clang.zip -d clang18 &&
           rm -rf clang.zip &
           CLANG_PID=$!
           
           echo "正在克隆构建工具..." &&
           aria2c -s16 -x16 -k1M https://github.com/sunnycfan/sm8750-toolchain/releases/download/LLVM-Clang18-r510928/build-tools.zip -o build-tools.zip &&
+          echo "${BUILD_TOOLS_SHA256}  build-tools.zip" | sha256sum -c - &&
           unzip -q build-tools.zip &&
           rm -rf build-tools.zip &
           TOOLS_PID=$!
@@ -153,7 +197,7 @@ jobs:
           KERNEL_SUFFIX: ${{ github.event.inputs.kernel_suffix }}
         run: |
           echo "正在校验输入参数..."
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/check_unicode_format.py -O check_unicode_format.py || { echo "❌ 无法下载 check_unicode_format.py"; exit 1; }
+          cp "$GITHUB_WORKSPACE/scripts/check_unicode_format.py" "check_unicode_format.py"
           [ -s check_unicode_format.py ] || { echo "❌ check_unicode_format.py 为空"; exit 1; }
           python3 check_unicode_format.py "$KERNEL_SUFFIX" kernel_suffix
 
@@ -175,7 +219,7 @@ jobs:
           echo "CCACHE_LEGACY_KEY=$CCACHE_LEGACY_KEY" >> $GITHUB_ENV
 
       - name: 载入当前版本内核的 ccache缓存
-        uses: actions/cache@v5
+        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
         id: ccache-restore
         with:
           path: ${{ env.CCACHE_DIR }}
@@ -228,22 +272,35 @@ jobs:
       - name: 添加KernelSU
         id: ksu_version
         run: |
-          set -eo pipefail
+          set -euo pipefail
           # 进入内核工作目录
           cd kernel_workspace
-          echo "正在配置BakaSU..."
-          curl -fsSL "https://raw.githubusercontent.com/Baka-SU/BakaSU/refs/heads/main/kernel/setup.sh" | bash -s main
+          echo "正在配置BakaSU（锁定 main 当前提交）..."
+          BAKASU_LINE="$(git ls-remote https://github.com/Baka-SU/BakaSU.git refs/heads/main)"
+          BAKASU_COMMIT="${BAKASU_LINE%%[[:space:]]*}"
+          [[ "$BAKASU_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "❌ 无法解析 BakaSU main 提交"; exit 1; }
+          wget -q "https://raw.githubusercontent.com/Baka-SU/BakaSU/${BAKASU_COMMIT}/kernel/setup.sh" -O /tmp/bakasu-setup.sh
+          echo "${BAKASU_SETUP_SHA256}  /tmp/bakasu-setup.sh" | sha256sum -c -
+          bash /tmp/bakasu-setup.sh "$BAKASU_COMMIT"
           echo 'CONFIG_KSU_FULL_NAME_FORMAT="%TAG_NAME%-%COMMIT_SHA%@BakaSU"' >> ./common/arch/arm64/configs/gki_defconfig
           cd ./KernelSU
-          # 生成自定义版本号（基于提交计数）, 失败时使用 114514
-          KSU_VERSION=$(expr $(git rev-list --count main) + 30700 2>/dev/null) || true
-          if [[ ! "$KSU_VERSION" =~ ^[0-9]+$ ]]; then
-            echo "❌ 无法计算 BakaSU 版本码（git rev-list --count main 失败）"
+          ACTUAL_COMMIT="$(git rev-parse HEAD)"
+          if [[ "$ACTUAL_COMMIT" != "$BAKASU_COMMIT" ]]; then
+            echo "❌ BakaSU 检出提交不符: 期望 $BAKASU_COMMIT 实际 $ACTUAL_COMMIT"
+            exit 1
+          fi
+          echo "BakaSU 源码提交: $ACTUAL_COMMIT"
+          # 生成自定义版本号（基于已锁定提交的提交计数）
+          KSU_VERSION=$(expr "$(git rev-list --count HEAD)" + 30700)
+          if [[ ! "$KSU_VERSION" =~ ^[0-9]+$ ]] || (( KSU_VERSION < 30000 )); then
+            echo "❌ 无法计算 BakaSU 版本码: $KSU_VERSION"
             exit 1
           fi
           # 存储版本号到 GitHub 环境变量
-          echo "KSUVER=$KSU_VERSION" >> $GITHUB_ENV
-          echo "ksuver=$KSU_VERSION" >> $GITHUB_OUTPUT
+          echo "KSUVER=$KSU_VERSION" >> "$GITHUB_ENV"
+          echo "KSU_COMMIT=$ACTUAL_COMMIT" >> "$GITHUB_ENV"
+          echo "ksuver=$KSU_VERSION" >> "$GITHUB_OUTPUT"
+          echo "ksucommit=$ACTUAL_COMMIT" >> "$GITHUB_OUTPUT"
 
       - name: 应用 KernelSU & SUSFS 补丁
         id: susfs_patch
@@ -253,15 +310,30 @@ jobs:
           echo "正在添加susfs补丁..."
           git clone --depth=1 https://github.com/sunnycfan/susfs4oki.git susfs4ksu -b oki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}
           SUSFS_COMMIT=$(cd susfs4ksu && git rev-parse HEAD)
-          SUSFS_VERSION=$(grep -m1 -oE 'define SUSFS_VERSION[[:space:]]+"[^"]+"' susfs4ksu/kernel_patches/include/linux/susfs.h 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"' | head -1)
-          if [[ -z "$SUSFS_VERSION" ]]; then SUSFS_VERSION=$(grep -rm1 -oE 'define SUSFS_VERSION[[:space:]]+"[^"]+"' susfs4ksu --include=*.h 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"' | head -1); fi
+          if [[ ! "$SUSFS_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "❌ 无法解析 susfs4oki 提交"
+            exit 1
+          fi
+          SUSFS_VERSION=""
+          if ! SUSFS_VERSION=$(grep -m1 -oE 'define SUSFS_VERSION[[:space:]]+"[^"]+"' susfs4ksu/kernel_patches/include/linux/susfs.h 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"' | head -1); then
+            SUSFS_VERSION=""
+          fi
+          if [[ -z "$SUSFS_VERSION" ]]; then
+            if ! SUSFS_VERSION=$(grep -rm1 -oE 'define SUSFS_VERSION[[:space:]]+"[^"]+"' susfs4ksu --include=*.h 2>/dev/null | grep -oE '"[^"]+"' | tr -d '"' | head -1); then
+              SUSFS_VERSION=""
+            fi
+          fi
+          if [[ -z "$SUSFS_VERSION" ]]; then
+            echo "❌ 无法提取 SUSFS_VERSION，终止构建（不允许空版本流入发布门禁）"
+            exit 1
+          fi
           echo "SUSFS 提交: $SUSFS_COMMIT"
           echo "SUSFS 版本: $SUSFS_VERSION"
           echo "SUSFS_COMMIT=$SUSFS_COMMIT" >> $GITHUB_ENV
           echo "SUSFS_VERSION=$SUSFS_VERSION" >> $GITHUB_ENV
           echo "susfsver=$SUSFS_VERSION" >> $GITHUB_OUTPUT
           echo "susfscommit=$SUSFS_COMMIT" >> $GITHUB_OUTPUT
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/69_hide_stuff.patch -O ./common/69_hide_stuff.patch || exit 1
+          cp "$GITHUB_WORKSPACE/other_patch/69_hide_stuff.patch" "./common/69_hide_stuff.patch"
           cp ./susfs4ksu/kernel_patches/50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch ./common/
           cp ./susfs4ksu/kernel_patches/fs/* ./common/fs/
           cp ./susfs4ksu/kernel_patches/include/linux/* ./common/include/linux/
@@ -274,8 +346,7 @@ jobs:
         run: |
           echo "正在添加zstd 1.5.7补丁…"
           cd kernel_workspace
-          git clone --depth=1 https://github.com/$GITHUB_REPOSITORY.git -b $GITHUB_REF_NAME $GITHUB_ACTOR
-          cp ./$GITHUB_ACTOR/zram_patch/002-zstd.patch ./common/
+          cp "$GITHUB_WORKSPACE/zram_patch/002-zstd.patch" ./common/002-zstd.patch
           cd ./common
           patch -p1 -F 3 < 002-zstd.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
 
@@ -317,7 +388,7 @@ jobs:
           echo "CONFIG_HEADERS_INSTALL=n" >> ./common/arch/arm64/configs/gki_defconfig
           # 应用 CVE_2026_43499 修复补丁
           cd common
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/cve-2026-43499-rtmutex-6.6.patch || exit 1
+          cp "$GITHUB_WORKSPACE/other_patch/cve-2026-43499-rtmutex-6.6.patch" "."
           patch -p1 -F 3 < cve-2026-43499-rtmutex-6.6.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
           
       - name: 启用网络功能增强优化配置
@@ -353,7 +424,7 @@ jobs:
           echo "CONFIG_IP6_NF_TARGET_MASQUERADE=y" >> ./common/arch/arm64/configs/gki_defconfig
           #由于部分机型的vintf兼容性检测规则，在开启CONFIG_IP6_NF_NAT后开机会出现"您的设备内部出现了问题。请联系您的设备制造商了解详情。"的提示，故添加一个配置修复补丁，在编译内核时隐藏CONFIG_IP6_NF_NAT=y但不影响对应功能编译
           cd common
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_patch/config.patch || exit 1
+          cp "$GITHUB_WORKSPACE/other_patch/config.patch" "."
           patch -p1 -F 3 < config.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
 
       - name: 添加 BBR 等一系列拥塞控制算法
@@ -401,14 +472,14 @@ jobs:
             echo "正在启用 Droidspaces 容器支持..."
             cd kernel_workspace/common
             # 应用 Droidspaces 容器必须补丁
-            wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/fix_sysvipc_kabi_6_7_8.patch || exit 1
+            cp "$GITHUB_WORKSPACE/droidspaces_patch/fix_sysvipc_kabi_6_7_8.patch" "."
             patch -p1 -F 3 < fix_sysvipc_kabi_6_7_8.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
             # 修补 oplus_bsp_midas 行为，避免开机崩溃
-            wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/fix_oplus_bsp_midas.patch || exit 1
+            cp "$GITHUB_WORKSPACE/droidspaces_patch/fix_oplus_bsp_midas.patch" "."
             patch -p1 -F 3 < fix_oplus_bsp_midas.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
             # 应用 NTSync 补丁
-            wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/ntsync_base.patch || exit 1
-            wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/ntsync_compat_${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch || exit 1
+            cp "$GITHUB_WORKSPACE/droidspaces_patch/ntsync_base.patch" "."
+            cp "$GITHUB_WORKSPACE/droidspaces_patch/ntsync_compat_${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch" "."
             patch -p1 -F 3 < ntsync_base.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
             patch -p1 -F 3 < ntsync_compat_${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
             # 开启 Droidspaces 容器所需内核支持
@@ -437,7 +508,7 @@ jobs:
               # 开启 systemd-coredump 支持
               echo "CONFIG_STATIC_USERMODEHELPER=n" >> ./arch/arm64/configs/gki_defconfig
               # 添加 Lindroid EVDI DRM 驱动
-              wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/droidspaces_patch/evdi_drm.patch || exit 1
+              cp "$GITHUB_WORKSPACE/droidspaces_patch/evdi_drm.patch" "."
               patch -p1 -F 3 < evdi_drm.patch || { echo "❌ 补丁应用失败，终止构建"; exit 1; }
               echo "CONFIG_DRM_LINDROID_EVDI=y" >> ./arch/arm64/configs/gki_defconfig
             fi
@@ -451,7 +522,13 @@ jobs:
           cd kernel_workspace
           echo "CONFIG_BBG=y" >> ./common/arch/arm64/configs/gki_defconfig
           cd ./common
-          curl -fsSL https://github.com/sunnycfan/Baseband-guard/raw/master/setup.sh | bash
+          wget -q "https://raw.githubusercontent.com/sunnycfan/Baseband-guard/${BBG_COMMIT}/setup.sh" -O /tmp/bbg-setup.sh
+          echo "${BBG_SETUP_SHA256}  /tmp/bbg-setup.sh" | sha256sum -c -
+          git clone -q https://github.com/sunnycfan/Baseband-guard.git Baseband-guard
+          git -C Baseband-guard checkout -q "${BBG_COMMIT}"
+          test "$(git -C Baseband-guard rev-parse HEAD)" = "${BBG_COMMIT}"
+          bash /tmp/bbg-setup.sh "${BBG_COMMIT}"
+          test "$(git -C Baseband-guard rev-parse HEAD)" = "${BBG_COMMIT}"
           sed -i '/^config LSM$/,/^help$/{ /^[[:space:]]*default/ { /baseband_guard/! s/selinux/selinux,baseband_guard/ } }' security/Kconfig
 
       - name: 添加制作名称
@@ -478,7 +555,7 @@ jobs:
 
       - name: 补丁完整性门禁（升级版：硬失败 + 已知漂移诊断）
         run: |
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/rejects_gate.py -O rejects_gate.py && \
+          cp "$GITHUB_WORKSPACE/scripts/rejects_gate.py" "rejects_gate.py" && \
           python3 rejects_gate.py kernel_workspace
 
       - name: 构建内核
@@ -503,12 +580,14 @@ jobs:
           export CCACHE_DIR="${{ env.CCACHE_DIR }}"
           export CCACHE_MAXSIZE="3G"
           export CCACHE_IS_KERNEL_COMPILING="true"
-          echo "sloppiness = file_stat_matches,include_file_ctime,include_file_mtime,pch_defines,file_macro,time_macros" >> "$CCACHE_DIR/ccache.conf"
+          touch "$CCACHE_DIR/ccache.conf"
+          sed -i '/^[[:space:]]*sloppiness[[:space:]]*=/d' "$CCACHE_DIR/ccache.conf"
+          printf '%s\n' 'sloppiness = file_stat_matches,include_file_ctime,include_file_mtime,pch_defines,file_macro,time_macros' >> "$CCACHE_DIR/ccache.conf"
           
           cd kernel_workspace/common
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/lib/libfakestat.so || exit 1
-          wget https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/lib/libfaketimeMT.so || exit 1
-          chmod 777 ./*.so
+          cp "$GITHUB_WORKSPACE/lib/libfakestat.so" "."
+          cp "$GITHUB_WORKSPACE/lib/libfaketimeMT.so" "."
+          chmod 755 ./*.so
           export FAKESTAT="2025-05-25 12:00:00"
           export FAKETIME="@2025-05-25 13:00:00"
           echo "FAKESTAT=$FAKESTAT" >> $GITHUB_ENV
@@ -538,10 +617,14 @@ jobs:
           echo 'exec "$@"' >> test-wrapper.sh # 执行所有传入的参数
           chmod +x test-wrapper.sh
           echo "--- [Wrapper Test] 正在测试 (date) 命令 ---"
-          ./test-wrapper.sh date
+          DATE_RESULT="$(./test-wrapper.sh date '+%Y-%m-%d %H:%M:%S')"
+          echo "$DATE_RESULT"
+          [[ "$DATE_RESULT" == "2025-05-25 13:00:00" ]] || { echo "❌ Wrapper 时间劫持 date 断言失败"; exit 1; }
           echo "--- [Wrapper Test] 正在测试 (stat) 命令 ---"
-          ./test-wrapper.sh stat ./Makefile
-          echo "--- [Wrapper Test] 测试完毕 ---"
+          STAT_RESULT="$(./test-wrapper.sh stat -c '%y' ./Makefile)"
+          echo "$STAT_RESULT"
+          [[ "$STAT_RESULT" == "2025-05-25 12:00:00"* ]] || { echo "❌ Wrapper 时间戳劫持 stat 断言失败"; exit 1; }
+          echo "--- [Wrapper Test] 断言通过，测试完毕 ---"
           chmod +x cc-wrapper ld-wrapper
           echo "--- 编译前环境时间: $(LD_PRELOAD=$PRELOAD_LIBS date) ---"
           echo "--- 编译前环境文件时间戳: ---"
@@ -605,6 +688,7 @@ jobs:
             fi
           }
           check CONFIG_KSU y
+          check CONFIG_MODVERSIONS y
           if [[ "${{ github.event.inputs.susfs_enable }}" == "true" ]]; then
             check CONFIG_KSU_SUSFS y
           fi
@@ -619,7 +703,7 @@ jobs:
           fi
           if [[ "${{ github.event.inputs.baseband_guard }}" == "true" ]]; then
             check CONFIG_BBG y
-            if ! grep -E '^CONFIG_LSM=' .config | grep -q 'baseband_guard'; then
+            if ! grep -qE '^CONFIG_LSM=.*baseband_guard' .config; then
               echo "❌ CONFIG_LSM 未包含 baseband_guard"
               FAIL=1
             fi
@@ -639,17 +723,15 @@ jobs:
 
       - name: ABI/KMI 门禁（第三道闸：OPLUS 官方符号清单存在性 + 基线 CRC 回归）
         run: |
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/abi_kmi_check.py -O abi_kmi_check.py || { echo "❌ 无法下载 abi_kmi_check.py"; exit 1; }
-          [ -s abi_kmi_check.py ] || { echo "❌ abi_kmi_check.py 为空"; exit 1; }
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/kmi_benign.txt -O kmi_benign.txt || { echo "❌ 无法下载 kmi_benign.txt"; exit 1; }
-          [ -s kmi_benign.txt ] || { echo "❌ kmi_benign.txt 为空"; exit 1; }
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/other_allowlist/abi_ref/baseline_crcs.txt -O baseline_crcs.txt || { echo "❌ 无法下载 ABI 基线快照"; exit 1; }
-          [ -s baseline_crcs.txt ] || { echo "❌ 基线快照为空"; exit 1; }
-          python3 abi_kmi_check.py kernel_workspace "$(pwd)/kmi_benign.txt" "$(pwd)/baseline_crcs.txt"
+          [ -s "$GITHUB_WORKSPACE/other_allowlist/abi_ref/baseline_crcs.txt" ] || { echo "❌ 基线快照为空或缺失"; exit 1; }
+          python3 "$GITHUB_WORKSPACE/scripts/abi_kmi_check.py" --require-baseline \
+            kernel_workspace \
+            "$GITHUB_WORKSPACE/other_allowlist/kmi_benign.txt" \
+            "$GITHUB_WORKSPACE/other_allowlist/abi_ref/baseline_crcs.txt"
 
       - name: 上传 ABI CRC 候选快照
         if: always() && hashFiles('kernel_workspace/baseline_crcs_candidate.txt') != ''
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: abi-crc-candidate
           path: ${{ github.workspace }}/kernel_workspace/baseline_crcs_candidate.txt
@@ -657,7 +739,7 @@ jobs:
 
       - name: 保存新的 ccache 缓存
         if: inputs.ccache_update || steps.ccache-restore.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25 # v5
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ${{ env.CCACHE_REAL_KEY }}-${{ runner.os }}-${{ github.ref_name }}
@@ -681,8 +763,15 @@ jobs:
         env:
           KERNEL_SUFFIX: ${{ github.event.inputs.kernel_suffix }}
         run: |
+          set -euo pipefail
           cd kernel_workspace
-          git clone https://github.com/sunnycfan/AnyKernel3 --depth=1
+          git clone -q https://github.com/sunnycfan/AnyKernel3.git AnyKernel3
+          git -C AnyKernel3 checkout -q "${ANYKERNEL3_COMMIT}"
+          ACTUAL_AK3_COMMIT="$(git -C AnyKernel3 rev-parse HEAD)"
+          if [[ "$ACTUAL_AK3_COMMIT" != "${ANYKERNEL3_COMMIT}" ]]; then
+            echo "❌ AnyKernel3 检出提交不符: 期望 ${ANYKERNEL3_COMMIT} 实际 ${ACTUAL_AK3_COMMIT}"
+            exit 1
+          fi
           rm -rf ./AnyKernel3/.git
           cd AnyKernel3
           cp ../common/out/arch/arm64/boot/Image ./Image
@@ -727,6 +816,8 @@ jobs:
           echo "Kernel Ver: $FULL_VERSION" >> ./ak3.log
           echo "KSU Branch: ${KSU_TYPENAME}" >> ./ak3.log
           echo "KSU Ver: ${KSUVER}" >> ./ak3.log
+          echo "KSU Commit: ${KSU_COMMIT}" >> ./ak3.log
+          echo "Kernel Src: ${KERNEL_SRC_SHA}" >> ./ak3.log
           echo "SUSFS Ver: ${SUSFS_VERSION:-N/A} (commit ${SUSFS_COMMIT:-N/A})" >> ./ak3.log
           echo "susfs: ${{ github.event.inputs.susfs_enable }}" >> ./ak3.log
           echo "KPM: ${{ github.event.inputs.kpm_enable }}" >> ./ak3.log
@@ -744,7 +835,7 @@ jobs:
 
       - name: AK3 成品校验（发布前回读）
         run: |
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/verify_ak3.py -O verify_ak3.py || { echo "❌ 无法下载 verify_ak3.py"; exit 1; }
+          cp "$GITHUB_WORKSPACE/scripts/verify_ak3.py" "verify_ak3.py"
           [ -s verify_ak3.py ] || { echo "❌ verify_ak3.py 为空"; exit 1; }
           EXTRA_ARGS=""
           if [[ "${{ github.event.inputs.susfs_enable }}" == "true" ]]; then EXTRA_ARGS="--require-susfs"; fi
@@ -754,20 +845,22 @@ jobs:
             --ksu-ver "$KSUVER" \
             --run-id "${{ github.run_id }}" \
             --commit "${{ github.sha }}" \
+            --ksu-commit "$KSU_COMMIT" \
+            --kernel-src-sha "$KERNEL_SRC_SHA" \
             --kpn "${{ github.event.inputs.kpm_enable == 'true' && 'required' || 'forbidden' }}" \
             $EXTRA_ARGS \
             --device PJZ110 --device OP5D0DL1 --android 17
 
       - name: 上传 Ccache 调试日志
         if: always() && inputs.ccache_debug
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ccache-debug-log
           path: ${{ github.workspace }}/kernel_workspace/ccache.log
           archive: true
 
       - name: 上传 ZIP 工件
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           path: ${{ github.workspace }}/kernel_workspace/AnyKernel*.zip
           archive: false
@@ -775,14 +868,19 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
       packages: write
       actions: read
       
     steps:
+      - name: 检出控制仓（锁定本次提交）
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v6
+        with:
+          persist-credentials: false
       - name: 下载 ZIP 工件
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ needs.build.outputs.ak3name }}
           path: ./release_zips
@@ -790,7 +888,7 @@ jobs:
 
       - name: AK3 成品校验（下载回读）
         run: |
-          wget -q https://github.com/$GITHUB_REPOSITORY/raw/refs/heads/$GITHUB_REF_NAME/scripts/verify_ak3.py -O verify_ak3.py || { echo "❌ 无法下载 verify_ak3.py"; exit 1; }
+          cp "$GITHUB_WORKSPACE/scripts/verify_ak3.py" "verify_ak3.py"
           [ -s verify_ak3.py ] || { echo "❌ verify_ak3.py 为空"; exit 1; }
           EXTRA_ARGS=""
           if [[ "${{ github.event.inputs.susfs_enable }}" == "true" ]]; then EXTRA_ARGS="--require-susfs"; fi
@@ -800,6 +898,8 @@ jobs:
             --ksu-ver "${{ needs.build.outputs.ksuver }}" \
             --run-id "${{ github.run_id }}" \
             --commit "${{ github.sha }}" \
+            --ksu-commit "${{ needs.build.outputs.ksucommit }}" \
+            --kernel-src-sha "${{ needs.build.outputs.kernel_src_sha }}" \
             --kpn "${{ github.event.inputs.kpm_enable == 'true' && 'required' || 'forbidden' }}" \
             $EXTRA_ARGS \
             --device PJZ110 --device OP5D0DL1 --android 17
@@ -821,6 +921,11 @@ jobs:
           KSU_TYPENAME="BakaSU"
           echo "KSU_TYPENAME=$KSU_TYPENAME" >> $GITHUB_ENV
          
+      - name: 管理器版本对齐门禁
+        run: |
+          python3 scripts/verify_manager_release.py --line bakasu \
+            --ksu-ver "${{ needs.build.outputs.ksuver }}" \
+            --ksu-commit "${{ needs.build.outputs.ksucommit }}"
       - name: 创建发布
         id: create_release
         env:
@@ -840,15 +945,16 @@ jobs:
           ### 📱 一加 13 · ColorOS 17 国行内核 | 构建信息
 
           - 内核版本号: ${{ env.FULL_VERSION }}
-          - 编译时间: ${{ needs.build.outputs.buildtime }}
+          - 构建时间（Asia/Shanghai）: ${{ needs.build.outputs.buildtime }}
           - 适用机型: 一加 13（PJZ110，骁龙 8 Elite / SM8750，ColorOS 17 国行）
-          - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（官方开源提交 2026-07-22，同步 PJZ110_16.0.9.401 CN01）
+          - 内核源码: OnePlusOSS 官方国行分支 `sm8750_b_16.0.0_oneplus_13`（本次锁定提交 `${{ needs.build.outputs.kernel_src_sha }}`，提交日期 ${{ needs.build.outputs.kernel_src_date }}；同步 PJZ110_16.0.9.401 CN01）
           - KSU 分支: ${{ env.KSU_TYPENAME }}
           - KSU 版本码: ${{ needs.build.outputs.ksuver }}
+          - KSU 源码提交: ${{ needs.build.outputs.ksucommit }}
           - 配套管理器: 请使用版本码同为 ${{ needs.build.outputs.ksuver }} 的 BakaSU Manager APK（取自 BakaSU 最近一次成功 CI）
           - susfs 支持: ${{ github.event.inputs.susfs_enable }}
           - SUSFS 版本: ${{ needs.build.outputs.susfsver || 'N/A' }}（commit `${{ needs.build.outputs.susfscommit }}`）
-          - ABI/KMI 门禁: OPLUS 官方 KMI 符号清单存在性全量比对通过
+          - ABI/KMI 门禁: OPLUS 官方 KMI 符号清单全量导出 + 导出 CRC 基线回归通过
           - 补丁完整性门禁: .rej 零残留（硬失败）
           - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（KPatch-Next 修补）: ${{ github.event.inputs.kpm_enable }}

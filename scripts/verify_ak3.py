@@ -7,7 +7,7 @@ Image 的 ARM64 头与内核版本串、ZIP 注释的 Run/Commit/Kernel/KSU 字�
 用法示例:
   python3 verify_ak3.py AnyKernel3.zip --kernel-ver 6.6.118-... \
     --branch BakaSU --ksu-ver 35308 --run-id 123 --commit <sha> \
-    --kpn required --require-susfs \
+    --ksu-commit <ksu-sha> --kernel-src-sha <kernel-src-sha> --kpn required --require-susfs \
     --device PJZ110 --device OP5D0DL1 --android 17
 """
 import argparse
@@ -58,6 +58,8 @@ def main(argv=None):
     ap.add_argument("--ksu-ver", required=True)
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--commit", required=True)
+    ap.add_argument("--ksu-commit", required=True)
+    ap.add_argument("--kernel-src-sha", required=True)
     ap.add_argument("--kpn", choices=("required", "forbidden"), default="forbidden")
     ap.add_argument("--require-susfs", action="store_true")
     ap.add_argument("--device", action="append", default=[])
@@ -127,6 +129,8 @@ def main(argv=None):
         "Commit": args.commit,
         "Kernel Ver": args.kernel_ver,
         "KSU Branch": args.branch,
+        "KSU Commit": args.ksu_commit,
+        "Kernel Src": args.kernel_src_sha,
     }
     for key, expected in checks.items():
         if fields.get(key) != expected:
