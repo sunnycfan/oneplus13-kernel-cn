@@ -958,7 +958,7 @@ jobs:
           - susfs 支持: ${{ github.event.inputs.susfs_enable }}
           - SUSFS 版本: ${{ needs.build.outputs.susfsver || 'N/A' }}（commit `${{ needs.build.outputs.susfscommit }}`）
           - ABI/KMI 门禁: OPLUS 官方 KMI 符号清单全量导出 + 导出 CRC 基线回归通过
-          - 补丁完整性门禁: .rej 零残留（硬失败）
+          - 补丁完整性门禁: .rej 零残留
           - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（KPatch-Next 修补）: ${{ github.event.inputs.kpm_enable }}
           - 网络功能增强（IPset + addrtype）: ${{ github.event.inputs.better_net }}

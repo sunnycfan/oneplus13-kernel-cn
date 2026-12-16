@@ -939,7 +939,7 @@ jobs:
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
           - SUSFS 版本: ${{ needs.build.outputs.susfsver || 'N/A' }}（commit `${{ needs.build.outputs.susfscommit }}`）
           - ABI/KMI 门禁: OPLUS 官方 KMI 符号清单全量导出 + 导出 CRC 基线回归通过
-          - 补丁完整性门禁: .rej 零残留（硬失败）
+          - 补丁完整性门禁: .rej 零残留
 
           ### 🔧 刷写须知（本构建线的固定流程）
           1. **刷写前务必先备份当前 boot**：先备份当前槽位 boot 分区并异地保存。

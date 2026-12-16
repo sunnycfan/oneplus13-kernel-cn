@@ -54,7 +54,7 @@
 
 ### 三线独立工作流的设计
 
-GitHub Actions 的 `workflow_dispatch` 表单是扁平参数列表，无法根据某个参数动态隐藏不适用输入。与其在一个表单里暴露互斥选项，不如按管理器拆成三个工作流：
+GitHub Actions 的 `workflow_dispatch` 表单是扁平参数列表，无法根据某个参数动态隐藏不适用输入。本仓按管理器拆成三个工作流，每个工作流只暴露该线有效参数，避免互斥选项出现在同一表单中：
 
 - `fastbuild_6.6.118_cn.yml`：BakaSU 主线。表单只接受 BakaSU 参数；`ksu_type` 保留单值 `bakasu` 防止误选。
 - `fastbuild_6.6.118_nova.yml`：SukiSU-Nova 备用线。不存在 `susfs_enable`、`susfs_type` 等主线专属输入。
