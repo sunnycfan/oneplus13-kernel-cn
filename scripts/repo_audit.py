@@ -34,7 +34,7 @@ FILE_HASHES = {
     "lib/ccache-x86-64": "40ecaea37903393fde418ad46fb8668546a04d6ed3b949059cbd4f1a1c148939",
     "lib/libfakestat.so": "48453b71186dcd4b596905b990a37453b4b428bf2ab7f4f9e809a405a8be567b",
     "lib/libfaketimeMT.so": "edc6c5afefdaf1404c1df91d8cc6b8193b738bcb1f1678752ddfb93b29d7cc95",
-    "other_allowlist/abi_ref/baseline_crcs.txt": "bc8655666960450d3eeccf1a1284114403afebcd4c8483afd94314c582369aad",
+    "other_allowlist/abi_ref/baseline_crcs.txt": "71e7d0d5bb55b98c5673ef0d982fdaa6fa69a1f093f3c288386b3551834dcc94",
 }
 
 
