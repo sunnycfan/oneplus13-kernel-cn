@@ -16,7 +16,7 @@
 - 只做明确、有边界的增量改动；原厂配置与 KMI（Kernel Module Interface）是硬约束，不以“编译能过”代替“模块能加载”。
 - 关键配置按原厂语义固定，例如 `CONFIG_MODVERSIONS=y` 用于导出符号 CRC 校验，`CONFIG_BPF_STREAM_PARSER` 保持与当前原厂 KMI 一致的关闭状态。原因见下文 ABI/KMI 门禁。
 
-### 2. 声明即断言（fail-closed）
+### 2. 声明、断言与失败即中止
 
 - 宣称启用的功能必须对应实际写入 `out/.config` 的配置项，并由“配置断言门禁”回读确认。
 - Kconfig 对源码树中不存在的符号会静默丢弃；`echo CONFIG_X=y` 可能让构建成功但实际没有编入任何代码。因此配置断言不是形式检查，而是防止“宣称有、实际没有”。
@@ -183,7 +183,7 @@ Android GKI 内核通过 `CONFIG_MODVERSIONS` 为导出符号生成 CRC。厂商
 - SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层，启用内联后端（`CONFIG_KSU_HOOK_SUSFS_INLINE`）。
 - KPM：FinaSU 自身不含 KPM，本线不提供。
 - 发布：预发布，ZIP 注释与 Release 信息标注“构建验证通过，未经真机验证”。
-- 适用：使用 FinaSU 管理器、需要其内置功能集的用户。
+- 适用：使用 FinaSU 管理器、需要其内置功能集、接受自行测试风险的用户。
 
 ## 构建门禁体系
 
