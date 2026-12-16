@@ -117,7 +117,7 @@ kernel_suffix=（空，使用默认内核版本号）
 
 配置不是“写进文件就算数”，而是构建后由配置断言门禁逐项回读 `out/.config`。Kconfig 对未知符号会静默忽略，所以门禁直接验证最终配置，不依赖步骤标题或日志中的 `echo`。
 
-配置断言同时覆盖启用态与关闭态：`bbr_enable=false` 显式关闭 BBR 并回读确认 `CONFIG_TCP_CONG_BBR` 未启用，`true` 确认 BBR 存在且默认仍为 CUBIC，`default` 确认 BBR 为默认拥塞控制；`better_net`、`susfs_enable`、`baseband_guard`、`droidspaces_enable` 的关闭分支也回读确认对应符号未启用。`CONFIG_BPF_STREAM_PARSER=n` 作为原厂 KMI 固定要求无条件断言，不随 `better_net` 开关而跳过。
+配置断言同时覆盖启用态与关闭态：`bbr_enable=false` 不额外添加算法，并回读确认默认仍为 CUBIC、`CONFIG_DEFAULT_BBR` 未启用（官方 defconfig 原生 BBR 保留，不在本开关移除范围）；`true` 确认 BBR 存在且默认仍为 CUBIC，`default` 确认 BBR 为默认拥塞控制；`better_net`、`susfs_enable`、`baseband_guard`、`droidspaces_enable` 的关闭分支也回读确认对应符号未启用。`CONFIG_BPF_STREAM_PARSER=n` 作为原厂 KMI 固定要求无条件断言，不随 `better_net` 开关而跳过。
 
 ### 4. ABI/KMI 门禁的技术依据
 

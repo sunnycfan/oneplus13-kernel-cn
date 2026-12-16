@@ -28,7 +28,7 @@ on:
         type: boolean
         default: true
       bbr_enable:
-        description: "是否启用bbr算法(false关闭,true仅加入算法,default启用BBR并设为默认;BBR为官方内核自带算法,经真机切换验证后设默认)"
+        description: "是否启用bbr算法(false不额外添加并保持默认CUBIC,保留官方原生BBR;true仅加入算法;default启用BBR并设为默认)"
         required: true
         type: choice
         default: 'default'
@@ -464,9 +464,6 @@ jobs:
             else
               echo "CONFIG_DEFAULT_TCP_CONG=cubic" >> ./common/arch/arm64/configs/gki_defconfig
             fi
-          else
-            # 原厂 defconfig 默认开启 BBR；false 必须显式关闭，不能只依赖“未追加配置”
-            echo "# CONFIG_TCP_CONG_BBR is not set" >> ./common/arch/arm64/configs/gki_defconfig
           fi
 
       - name: 启用 Droidspaces 容器支持
@@ -713,7 +710,8 @@ jobs:
           fi
           check CONFIG_HEADERS_INSTALL y
           if [[ "${{ github.event.inputs.bbr_enable }}" == "false" ]]; then
-            check_not_enabled CONFIG_TCP_CONG_BBR
+            check_not_enabled CONFIG_DEFAULT_BBR
+            check CONFIG_DEFAULT_TCP_CONG '"cubic"'
           elif [[ "${{ github.event.inputs.bbr_enable }}" == "true" ]]; then
             check_enabled CONFIG_TCP_CONG_BBR
             check CONFIG_DEFAULT_TCP_CONG '"cubic"'
