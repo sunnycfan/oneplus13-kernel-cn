@@ -395,8 +395,8 @@ jobs:
         if: inputs.better_net
         run: |
           cd kernel_workspace
-          #启用  BPF 流解析器,实现高性能网络流量处理,增强网络监控和分析能力
-          echo "CONFIG_BPF_STREAM_PARSER=y" >> ./common/arch/arm64/configs/gki_defconfig
+          # KMI 对齐：原厂配置未启用 BPF 流解析器。开启会改变 sk_psock/sk_msg 布局与导出符号 CRC，
+          # 导致原厂 system_dlkm 的 bluetooth/tls 模块因符号版本不符拒载；保持 CONFIG_BPF_STREAM_PARSER=n。
           #开启增强 Netfilter 防火墙扩展模块,支持基于地址类型的匹配规则,启用 IP 集合支持,提高防火墙规则灵活性,支持更复杂的流量过滤策略
           echo "CONFIG_NETFILTER_XT_MATCH_ADDRTYPE=y" >> ./common/arch/arm64/configs/gki_defconfig
           echo "CONFIG_NETFILTER_XT_SET=y" >> ./common/arch/arm64/configs/gki_defconfig
@@ -698,7 +698,8 @@ jobs:
           fi
           if [[ "${{ github.event.inputs.better_net }}" == "true" ]]; then
             check CONFIG_IP_SET y
-            check CONFIG_BPF_STREAM_PARSER y
+            # 原厂 KMI 为未启用；关闭以保持原厂 system_dlkm 模块符号 CRC 兼容
+            check CONFIG_BPF_STREAM_PARSER n
             check CONFIG_NETFILTER_XT_MATCH_ADDRTYPE y
           fi
           if [[ "${{ github.event.inputs.baseband_guard }}" == "true" ]]; then

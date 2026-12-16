@@ -10,8 +10,8 @@ Tier 2 · 导出 CRC 回归：
   必须启用 CONFIG_MODVERSIONS=y，从同一份 common/out/vmlinux.symvers 读取每个导出
   符号的 CRC，与 other_allowlist/abi_ref/baseline_crcs.txt（「符号名 8位CRC」）比对，
   防止补丁/配置漂移导致符号签名悄悄变化。CONFIG_MODVERSIONS 关闭、基线为空、下载失败
-  或传入 --require-baseline 但基线缺失，一律硬失败；只有未传 --require-baseline 且未
-  提供基线时才生成候选快照，不宣称 Tier 2 通过。
+  或传入 --require-baseline 但基线缺失，一律硬失败；候选快照始终写出便于维护基线，
+  未传 --require-baseline 且未提供基线时只生成候选、不宣称 Tier 2 通过。
 说明：官方源未提供带 CRC 的 XML 或 extract_symbols 工具，不宣称「官方 CRC 全量比对」。
 用法: python3 abi_kmi_check.py [-h] [--require-baseline] <kernel_workspace> [allowlist] [baseline]
 """
@@ -173,6 +173,12 @@ def main(ws, allowlist_path, baseline_path, require_baseline=False):
         print("❌ Tier 2 失败：CONFIG_MODVERSIONS=y 但导出表未解析到有效 CRC")
         return 1
 
+    # 始终保留本次构建的完整候选快照，失败时也能据此审查并更新基线。
+    cand = os.path.join(ws, "baseline_crcs_candidate.txt")
+    with open(cand, "w", encoding="utf-8") as fp:
+        for name in sorted(crcs):
+            fp.write(f"{name} {crcs[name]}\n")
+
     if baseline_path and os.path.exists(baseline_path):
         try:
             base = load_baseline(baseline_path)
@@ -194,10 +200,6 @@ def main(ws, allowlist_path, baseline_path, require_baseline=False):
         print(f"✅ Tier 2 通过：与基线 {len(base)} 个符号 CRC 全部一致")
         return 0
 
-    cand = os.path.join(ws, "baseline_crcs_candidate.txt")
-    with open(cand, "w", encoding="utf-8") as fp:
-        for name in sorted(crcs):
-            fp.write(f"{name} {crcs[name]}\n")
     print(f"⚠️ Tier 2 未比对：未提供基线快照，已生成候选 {cand}（{len(crcs)} 个符号）。"
           "真机验证本版本通过后，将候选提交为 other_allowlist/abi_ref/baseline_crcs.txt 即启用回归比对。")
     return 0
