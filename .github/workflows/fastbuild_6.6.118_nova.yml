@@ -24,7 +24,7 @@ on:
         description: '是否开启kpm(内核内置KPM扩展,支持Kernel Patch Modules; 不需要可关闭)'
         required: true
         type: boolean
-        default: 'true'
+        default: true
       bbr_enable:
         description: "是否启用bbr算法(false关闭,true仅加入算法,default启用BBR并设为默认;BBR为官方内核自带算法,经真机切换验证后设默认)"
         required: true
@@ -44,30 +44,35 @@ on:
           - 'standard'
           - 'extend'
       better_net:
-        description: '是否开启网络功能拓展配置(用于为ipset及需要iptables等高级网络功能内核支持的程序提供支持)'
+        description: '是否开启网络功能扩展（IPset、addrtype、IPv6 NAT 等；CONFIG_BPF_STREAM_PARSER 始终按原厂 KMI 关闭）'
         required: true
         type: boolean
-        default: 'true'
+        default: true
       baseband_guard:
         description: '是否开启内核级基带保护(阻止一切对非用户分区的写入，有效防止格机)'
         required: true
         type: boolean
-        default: 'true'
+        default: true
       ccache_update:
         description: '更新ccache缓存(将本次编译生成的ccache缓存覆盖至仓库缓存，在更改编译配置、源码或需要刷新缓存时开启)'
         required: true
         type: boolean
-        default: 'false'
+        default: false
       ccache_debug:
-        description: '是否上传 Ccache调试日志(用于调试, 无需要不必开启)'
+        description: '是否上传 ccache 调试日志（用于调试，无需时不必开启）'
         required: true
         type: boolean
-        default: 'false'
+        default: false
       kernel_suffix:
         description: '内核后缀(留空默认,开头别加连字符,勿加空格等影响指令运行的保留字符)'
         required: false
         type: string
         default: ''
+      publish:
+        description: '是否创建/更新 Release 并上传发布资产（关闭时只构建并保留工作流 artifact，不发布）'
+        required: true
+        type: boolean
+        default: true
 
 concurrency:
   group: kernel-build-${{ github.workflow }}-${{ github.ref }}
@@ -185,6 +190,12 @@ jobs:
           cp "$GITHUB_WORKSPACE/scripts/check_unicode_format.py" "check_unicode_format.py"
           [ -s check_unicode_format.py ] || { echo "❌ check_unicode_format.py 为空"; exit 1; }
           python3 check_unicode_format.py "$KERNEL_SUFFIX" kernel_suffix
+
+      - name: 发布条件校验
+        if: ${{ inputs.publish && github.ref != 'refs/heads/main' }}
+        run: |
+          echo "❌ publish=true 仅允许从 main 分支发布；当前 ref=${{ github.ref }}"
+          exit 1
 
       - name: 配置ccache目录
         run: |
@@ -417,6 +428,9 @@ jobs:
             else
               echo "CONFIG_DEFAULT_TCP_CONG=cubic" >> ./common/arch/arm64/configs/gki_defconfig
             fi
+          else
+            # 原厂 defconfig 默认开启 BBR；false 必须显式关闭，不能只依赖“未追加配置”
+            echo "# CONFIG_TCP_CONG_BBR is not set" >> ./common/arch/arm64/configs/gki_defconfig
           fi
 
       - name: 启用 Droidspaces 容器支持
@@ -640,22 +654,42 @@ jobs:
               FAIL=1
             fi
           }
+          check_not_enabled() {
+            local sym="$1"
+            local actual
+            actual=$(grep -E "^${sym}=" .config | head -1 | sed "s/^${sym}=//")
+            if [[ -z "$actual" || "$actual" == "n" ]]; then
+              echo "✅ $sym 未启用"
+            else
+              echo "❌ $sym 期望=未启用 实际=$actual"
+              FAIL=1
+            fi
+          }
           check CONFIG_KSU y
           check CONFIG_MODVERSIONS y
+          # 原厂 KMI 为未启用；无论 better_net 取何值都必须保持关闭，避免 system_dlkm 模块 CRC 失配
+          check CONFIG_BPF_STREAM_PARSER n
           if [[ "${{ github.event.inputs.kpm_enable }}" == "true" ]]; then
             check CONFIG_KPM y
           else
             check CONFIG_KPM n
           fi
-          if [[ "${{ github.event.inputs.bbr_enable }}" == "default" ]]; then
+          if [[ "${{ github.event.inputs.bbr_enable }}" == "false" ]]; then
+            check_not_enabled CONFIG_TCP_CONG_BBR
+          elif [[ "${{ github.event.inputs.bbr_enable }}" == "true" ]]; then
+            check_enabled CONFIG_TCP_CONG_BBR
+            check CONFIG_DEFAULT_TCP_CONG '"cubic"'
+          else
+            check_enabled CONFIG_TCP_CONG_BBR
             check CONFIG_DEFAULT_BBR y
             check CONFIG_DEFAULT_TCP_CONG '"bbr"'
           fi
           if [[ "${{ github.event.inputs.better_net }}" == "true" ]]; then
             check CONFIG_IP_SET y
-            # 原厂 KMI 为未启用；关闭以保持原厂 system_dlkm 模块符号 CRC 兼容
-            check CONFIG_BPF_STREAM_PARSER n
             check CONFIG_NETFILTER_XT_MATCH_ADDRTYPE y
+          else
+            check_not_enabled CONFIG_IP_SET
+            check_not_enabled CONFIG_NETFILTER_XT_MATCH_ADDRTYPE
           fi
           if [[ "${{ github.event.inputs.baseband_guard }}" == "true" ]]; then
             check CONFIG_BBG y
@@ -663,13 +697,23 @@ jobs:
               echo "❌ CONFIG_LSM 未包含 baseband_guard"
               FAIL=1
             fi
+          else
+            check_not_enabled CONFIG_BBG
+            if grep -qE '^CONFIG_LSM=.*baseband_guard' .config; then
+              echo "❌ CONFIG_LSM 不应包含 baseband_guard"
+              FAIL=1
+            fi
           fi
           if [[ "${{ github.event.inputs.droidspaces_enable }}" != "false" ]]; then
             check CONFIG_NTSYNC y
+          else
+            check_not_enabled CONFIG_NTSYNC
           fi
           if [[ "${{ github.event.inputs.droidspaces_enable }}" == "extend" ]]; then
             check CONFIG_DRM_LINDROID_EVDI y
             check_enabled CONFIG_BT_HCIVHCI
+          else
+            check_not_enabled CONFIG_DRM_LINDROID_EVDI
           fi
           if [[ $FAIL -ne 0 ]]; then
             echo "❌ 配置断言失败：宣称与实际编译配置不一致"
@@ -815,6 +859,7 @@ jobs:
 
   release:
     needs: build
+    if: ${{ inputs.publish && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:

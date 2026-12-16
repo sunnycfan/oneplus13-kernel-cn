@@ -66,6 +66,16 @@ def main():
              f"{name}: 缺少顶栏 concurrency")
         need("timeout-minutes: 180" in text and "timeout-minutes: 20" in text,
              f"{name}: 缺少 build/release 超时")
+        need("publish:" in text and "inputs.publish" in text and
+             "github.ref == 'refs/heads/main'" in text,
+             f"{name}: 缺少 publish 发布开关或 main 分支发布限制")
+        need("check_not_enabled()" in text and
+             "check CONFIG_BPF_STREAM_PARSER n" in text and
+             text.count("check_not_enabled CONFIG_") >= 4,
+             f"{name}: 配置断言缺少关闭分支覆盖或未无条件断言 BPF_STREAM_PARSER")
+        if name.endswith("_cn.yml"):
+            need("BUILD_LINE: bakasu" in text and "ksu_type:" not in text,
+                 f"{name}: 主线必须固定为 bakasu，且不得保留多余的 ksu_type 表单输入")
         need("python3 scripts/repo_audit.py" in text and
              "python3 -m unittest discover -s tests -v" in text,
              f"{name}: 缺少CI自检步骤")

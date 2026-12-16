@@ -56,7 +56,9 @@
 
 GitHub Actions 的 `workflow_dispatch` 表单是扁平参数列表，无法根据某个参数动态隐藏不适用输入。本仓按管理器拆成三个工作流，每个工作流只暴露该线有效参数，避免互斥选项出现在同一表单中：
 
-- `fastbuild_6.6.118_cn.yml`：BakaSU 主线。表单只接受 BakaSU 参数；`ksu_type` 保留单值 `bakasu` 防止误选。
+三个工作流都提供 `publish` 发布开关（默认 `true`）：只控制是否创建/更新 Release 与上传发布资产，不属于内核配置基线；关闭时只构建并上传工作流 artifact，不发布。发布仅允许从 `main` 分支进行；非 `main` 分支上 `publish=true` 会在构建前直接失败。主线工作流文件固定为 BakaSU，不再保留单值且无实际选择作用的 `ksu_type` 表单输入（`workflow_dispatch` 最多 10 个输入）。
+
+- `fastbuild_6.6.118_cn.yml`：BakaSU 主线。工作流固定为 BakaSU，仅暴露主线参数。
 - `fastbuild_6.6.118_nova.yml`：SukiSU-Nova 备用线。不存在 `susfs_enable`、`susfs_type` 等主线专属输入。
 - `fastbuild_6.6.118_finasu.yml`：FinaSU 备用线。不存在 `kpm_enable` 等 Nova 专属输入。
 
@@ -98,6 +100,7 @@ kernel_suffix=（空，使用默认内核版本号）
 3. 工具链校验预置 SHA-256；上游脚本先下载并校验摘要再使用，禁止把远程脚本经管道直接交给 shell。
 4. `kernel_suffix` 先通过格式校验，拒绝控制字符、不可见 Unicode 和保留字符，防止版本串注入。
 5. 构建前运行仓库自检与门禁负向测试，确保工作流、常量、脚本与受控文件摘要一致。
+6. `publish=true` 时要求当前 ref 为 `refs/heads/main`，否则在构建前失败；`publish=false` 时跳过 Release 创建与资产发布，仅保留工作流 artifact。
 
 ### 2. 补丁整合
 
@@ -113,6 +116,8 @@ kernel_suffix=（空，使用默认内核版本号）
 在官方 defconfig 基础上追加本线配置，包括但不限于 KernelSU 集成、susfs、zstd 1.5.7、Droidspaces、基带保护、BBR 默认值、网络扩展等。
 
 配置不是“写进文件就算数”，而是构建后由配置断言门禁逐项回读 `out/.config`。Kconfig 对未知符号会静默忽略，所以门禁直接验证最终配置，不依赖步骤标题或日志中的 `echo`。
+
+配置断言同时覆盖启用态与关闭态：`bbr_enable=false` 显式关闭 BBR 并回读确认 `CONFIG_TCP_CONG_BBR` 未启用，`true` 确认 BBR 存在且默认仍为 CUBIC，`default` 确认 BBR 为默认拥塞控制；`better_net`、`susfs_enable`、`baseband_guard`、`droidspaces_enable` 的关闭分支也回读确认对应符号未启用。`CONFIG_BPF_STREAM_PARSER=n` 作为原厂 KMI 固定要求无条件断言，不随 `better_net` 开关而跳过。
 
 ### 4. ABI/KMI 门禁的技术依据
 
@@ -190,7 +195,7 @@ Android GKI 内核通过 `CONFIG_MODVERSIONS` 为导出符号生成 CRC。厂商
 三条线共用以下门禁，任何一项未通过即不发布：
 
 1. **补丁完整性门禁**：补丁命令非零退出或出现 `.rej` 即失败，并输出漂移诊断；补丁不允许静默跳过。
-2. **配置断言门禁**：回读 `out/.config` 验证所有宣称的功能配置，并强制 `CONFIG_MODVERSIONS=y`；关键 KMI 配置（如 `CONFIG_BPF_STREAM_PARSER`）按原厂基线断言。
+2. **配置断言门禁**：回读 `out/.config` 验证所有宣称的功能配置（启用、关闭与 BBR 三态均有对应断言），并强制 `CONFIG_MODVERSIONS=y`；关键 KMI 配置（如 `CONFIG_BPF_STREAM_PARSER`）无条件按原厂基线断言。
 3. **ABI/KMI 门禁**：
    - Tier 1：官方 `abi_gki_aarch64` + `abi_gki_aarch64_oplus` 符号清单全部导出；
    - Tier 2：全量导出符号 CRC 与基线快照一致；缺失、无效、MODVERSIONS 关闭均失败。
@@ -216,11 +221,12 @@ Android GKI 内核通过 `CONFIG_MODVERSIONS` 为导出符号生成 CRC。厂商
 
 ## 触发构建
 
+三个工作流均默认 `publish=true`；只构建不发布时在命令中加 `-f publish=false`。`publish=true` 仅允许从 `main` 分支运行。
+
 ### BakaSU 主线
 
 ```bash
 gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
-  -f ksu_type=bakasu \
   -f susfs_enable=true \
   -f kpm_enable=true \
   -f bbr_enable=default \
