@@ -11,6 +11,7 @@
 """
 import argparse
 import json
+import os
 import re
 import sys
 import urllib.error
@@ -26,8 +27,10 @@ class CheckError(Exception):
     pass
 
 
-def http_json(url):
+def http_json(url, token=None):
     headers = {"Accept": "application/json", "User-Agent": "oneplus13-kernel-cn-manager-check"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=30) as resp:
             return json.load(resp)
@@ -35,17 +38,17 @@ def http_json(url):
         raise CheckError(f"请求失败 {url}: {exc}")
 
 
-def check_bakasu(ksu_ver, ksu_commit):
+def check_bakasu(ksu_ver, ksu_commit, token=None):
     base = f"https://api.github.com/repos/{BAKASU_REPO}"
     data = http_json(f"{base}/actions/workflows/{BAKASU_WORKFLOW}/runs"
-                     f"?head_sha={ksu_commit}&status=success&per_page=20")
+                     f"?head_sha={ksu_commit}&status=success&per_page=20", token)
     runs = [r for r in data.get("workflow_runs", [])
             if r.get("head_sha") == ksu_commit and r.get("conclusion") == "success"]
     if not runs:
         raise CheckError(f"BakaSU 提交 {ksu_commit[:12]} 尚无成功的 Build Manager 运行")
     art = None
     for run in runs:
-        arts = http_json(f"{base}/actions/runs/{run['id']}/artifacts")
+        arts = http_json(f"{base}/actions/runs/{run['id']}/artifacts", token)
         for candidate in arts.get("artifacts", []):
             if candidate.get("name") == "Manager-release" and not candidate.get("expired"):
                 art = candidate
@@ -70,9 +73,9 @@ def check_nova(ksu_ver, ksu_commit):
     print(f"✅ SukiSU-Nova 管理器对齐：{name}，提交 {ksu_commit[:12]}")
 
 
-def check_finasu(ksu_ver, tag):
+def check_finasu(ksu_ver, tag, token=None):
     url = f"https://api.github.com/repos/{FINASU_REPO}/releases/tags/{tag}"
-    data = http_json(url)
+    data = http_json(url, token)
     assets = [a.get("name", "") for a in data.get("assets", [])]
     matched = [n for n in assets if f"_{ksu_ver}-" in n and n.endswith("-release.apk")]
     if not matched:
@@ -93,15 +96,16 @@ def main():
     if not re.fullmatch(r"[0-9a-f]{40}", args.ksu_commit):
         print(f"❌ 管理器对齐门禁：KSU 提交非 40 位 SHA: {args.ksu_commit!r}")
         return 1
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
     try:
         if args.line == "bakasu":
-            check_bakasu(args.ksu_ver, args.ksu_commit)
+            check_bakasu(args.ksu_ver, args.ksu_commit, token)
         elif args.line == "nova":
             check_nova(args.ksu_ver, args.ksu_commit)
         else:
             if not args.finasu_tag:
                 raise CheckError("需要 --finasu-tag")
-            check_finasu(args.ksu_ver, args.finasu_tag)
+            check_finasu(args.ksu_ver, args.finasu_tag, token)
     except CheckError as exc:
         print(f"❌ 管理器对齐门禁失败: {exc}")
         return 1

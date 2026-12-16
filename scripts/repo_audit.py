@@ -117,6 +117,8 @@ def main():
              f"{name}: Release notes/校验未引用 KSU 提交")
         need("scripts/verify_manager_release.py" in text and "管理器版本对齐门禁" in text,
              f"{name}: 缺少发布前管理器版本对齐门禁")
+        need("GH_TOKEN: ${{ github.token }}" in text,
+             f"{name}: 管理器门禁未注入 GitHub API 凭据（会触发匿名限流）")
         for key in SHARED_CONSTANTS:
             val = const_value(text, key)
             need(val is not None, f"{name}: 缺少常量 {key}")

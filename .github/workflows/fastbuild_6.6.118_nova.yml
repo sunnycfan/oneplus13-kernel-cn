@@ -864,6 +864,8 @@ jobs:
           echo "TAG_HEAD=$TAG_HEAD" >> $GITHUB_ENV
          
       - name: 管理器版本对齐门禁
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 scripts/verify_manager_release.py --line nova \
             --ksu-ver "${{ needs.build.outputs.ksuver }}" \
