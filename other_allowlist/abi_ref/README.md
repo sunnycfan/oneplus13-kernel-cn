@@ -7,7 +7,7 @@
 - `baseline_crcs.txt`：每行一个导出符号及其 8 位 CRC，供 `scripts/abi_kmi_check.py` 与每次构建的 `out/vmlinux.symvers` 逐项比对。
 - 基线覆盖内核在 `CONFIG_MODVERSIONS=y` 下对外导出的符号集合；检查只读取构建生成的 `vmlinux.symvers`，不从 `nm` 地址或 `.ko` 反推 CRC。
 
-## 为什么需要 CRC 基线
+## CRC 基线的技术意义
 
 `CONFIG_MODVERSIONS` 会根据导出函数的原型与相关类型生成 CRC，厂商预编译模块在自己的 `.versions` 段中记录所依赖符号的期望 CRC。内核配置或结构体布局变化即使让编译成功，也可能改变 CRC，使原厂 `system_dlkm` 或 vendor 模块加载时报 `disagrees about version of symbol` / `Unknown symbol`。
 
