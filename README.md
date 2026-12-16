@@ -62,7 +62,8 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 1. **补丁完整性门禁**：任何补丁步骤非零退出或产生拒绝文件（`.rej`）即硬失败，并输出已知漂移模式诊断——杜绝补丁静默失效
 2. **配置断言门禁**：构建后回读 `out/.config`，断言宣称的功能配置确实生效，并强制 `CONFIG_MODVERSIONS=y`（关闭即硬失败，不允许跳过 Tier 2）
-3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-14 真机验证后启用）；后续构建在 `CONFIG_MODVERSIONS=y` 下执行 CRC 回归，MODVERSIONS 关闭、基线缺失/为空/下载失败、出现无效 CRC 均硬失败（不允许“跳过”视为通过）
+3. **ABI/KMI 门禁**：在本次构建的 `out/vmlinux.symvers` 导出表中逐一对官方 OPLUS KMI 符号清单（源码自带 `android/abi_gki_aarch64` + `_oplus`，两份均须存在且非空），缺失即可能 vendor 模块加载失败（无基带/无 WiFi），硬失败；导出 CRC 基线快照已入库（`other_allowlist/abi_ref/baseline_crcs.txt`，2026-12-16 关闭 `CONFIG_BPF_STREAM_PARSER` 对齐原厂 KMI 后刷新为 16,450 个符号，SHA `71e7d0d5…`，并经主线真机 8 个原厂 system_dlkm 模块加载验证）；后续构建在 `CONFIG_MODVERSIONS=y` 下执行 CRC 回归，MODVERSIONS 关闭、基线缺失/为空/下载失败、出现无效 CRC 均硬失败（不允许“跳过”视为通过）
+   - **原厂 KMI 对齐**：`better_net=true` 启用 IPset 与 addrtype 网络增强；`CONFIG_BPF_STREAM_PARSER` 按原厂配置固定为 `n`（配置断言强制），避免 `sk_psock`/`sk_msg` 相关导出符号 CRC 变化导致原厂 system_dlkm 的 `bluetooth`/`tls` 等模块拒载
 4. 发布侧硬闸：SUSFS 版本提取为空时构建阶段即失败，发布侧仍二次拦截；`kernel_suffix` 防不可见字符注入；发布资产恰好 1 个 zip 且文件名与构建输出一致；Release 标签绑定本次构建提交；内核源码提交/日期由构建前锁定并写入 Release notes
 5. **成品回读**：打包后与发布前分别校验 ZIP 完整性、Image 版本串与 ARM64 头、`BLOCK=boot`、机型/版本校验、`kpn.zip`、ZIP 注释字段（含内核源码与 KSU 提交）
 6. **供应链与仓库自检**：控制仓由固定提交检出；Actions 全部固定完整提交 SHA；clang/build-tools 校验 SHA-256；KSU、AnyKernel3、Baseband-guard 与 FinaSU 标签锁定提交并回读；外部脚本校验摘要且不再管道执行；每次构建先运行 `scripts/repo_audit.py` 与门禁负向测试
@@ -94,7 +95,7 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 - KSU 侧：SukiSU-Nova **官方 Forgejo 主仓**（`git.zako.shirkneko.top:20004`，跟随 main 最新提交并在构建时锁定提交）——版本码与官方最新管理器同步
 - SUSFS：由 SukiSU-Nova 管理器**运行时加载 LKM** 提供，构建时无内核侧 susfs 补丁/开关
 - KPM：内核**内置**扩展（`CONFIG_KPM=y`），无需随包附带 KPatch-Next 模块
-- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
+- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强（IPset + addrtype；`CONFIG_BPF_STREAM_PARSER` 按原厂 KMI 保持关闭）、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-nova-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
 - 配套管理器：SukiSU-Nova Manager（官方下载：<https://codeberg.org/zako_nya/SukiSU/releases/tag/manager-ci>；GitHub 镜像：<https://github.com/SukiSU-Nova/SukiSU-Nova/releases>）
 
@@ -115,7 +116,7 @@ gh workflow run fastbuild_6.6.118_nova.yml -R sunnycfan/oneplus13-kernel-cn \
 - KSU 侧：FinaSU **官方 GitHub 主仓**（`LyraVoid/FinaSU`，固定版本 `v2.0.4`）——版本码与官方同版本管理器同步
 - SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层（`CONFIG_KSU_SUSFS*`）+ 内联后端（`CONFIG_KSU_HOOK_SUSFS_INLINE`）
 - KPM：FinaSU 自身不含 KPM，本线不提供
-- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
+- 与主线共用：官方内核源码、clang r510928 工具链、zstd 1.5.7、BBR、Droidspaces、网络增强（IPset + addrtype；`CONFIG_BPF_STREAM_PARSER` 按原厂 KMI 保持关闭）、CVE-2026-43499、基带保护、补丁完整性 + 配置断言 + ABI/KMI 三重门禁
 - 发布：预发布（`oneplus13-cn-build-finasu-*`），release notes 与 ZIP 注释均固定标注「构建验证通过，未经真机验证」
 - 配套管理器：FinaSU Manager（<https://github.com/LyraVoid/FinaSU/releases>）
 

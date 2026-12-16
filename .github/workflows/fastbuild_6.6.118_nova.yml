@@ -894,7 +894,8 @@ jobs:
           - SUSFS 支持: 由 SukiSU-Nova 管理器运行时加载 LKM 提供（本构建不含内核侧 susfs 补丁）
           - zstd 1.5.7 压缩算法补丁: 已应用
           - KPM 支持（内核内置扩展）: ${{ github.event.inputs.kpm_enable }}
-          - 网络功能增强: ${{ github.event.inputs.better_net }}
+          - 网络功能增强（IPset + addrtype）: ${{ github.event.inputs.better_net }}
+          - KMI 对齐: `CONFIG_BPF_STREAM_PARSER=n`（原厂配置，保持 bluetooth/tls 等 system_dlkm 模块兼容）
           - BBR 拥塞控制: ${{ github.event.inputs.bbr_enable == 'false' && 'false' || (github.event.inputs.bbr_enable == 'default' && 'default（替代 CUBIC）') || '已加入（默认 CUBIC）' }}
           - Droidspaces 容器支持: ${{ github.event.inputs.droidspaces_enable }}
           - 内核级基带保护: ${{ github.event.inputs.baseband_guard }}
