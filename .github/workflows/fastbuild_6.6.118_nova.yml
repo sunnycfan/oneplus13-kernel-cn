@@ -566,7 +566,7 @@ jobs:
           echo 'export LD_PRELOAD="'$PRELOAD_LIBS'"' >> test-wrapper.sh
           echo 'export FAKESTAT="'$FAKESTAT'"' >> test-wrapper.sh
           echo 'export FAKETIME="'$FAKETIME'"' >> test-wrapper.sh
-          echo 'echo ">>> Wrapper 内部环境检查完毕."' >> test-wrapper.sh
+          echo 'echo ">>> Wrapper 内部环境检查完毕." >&2' >> test-wrapper.sh
           echo 'exec "$@"' >> test-wrapper.sh # 执行所有传入的参数
           chmod +x test-wrapper.sh
           echo "--- [Wrapper Test] 正在测试 (date) 命令 ---"
