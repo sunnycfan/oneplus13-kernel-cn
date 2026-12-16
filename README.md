@@ -78,13 +78,13 @@ gh workflow run fastbuild_6.6.118_cn.yml -R sunnycfan/oneplus13-kernel-cn \
 
 ### 本机实测记录（仅保留最新）
 
-**2026-12-14 · BakaSU 35308（控制仓 3d15692）**
+**2026-12-16 · BakaSU 35309（控制仓 edb31d9e）**
 
-- **刷写**：boot_a（当前槽位 _a）AK3 直刷，ZIP SHA `312f104d…`；boot 头 HEADER_VER 4、无 ramdisk；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（2026-12-13 构建）已备份 123 云盘并回读校验通过（`zip_sha256 6ba750f9…`，`boot_sha256 fcbf8158…`）
-- **开机与配对**：一次开机成功；内核构建时间 `Mon Dec 14 17:31:18 CST 2026`；BakaSU 内核驱动 `v4.2.0-rc3-ee6f4c6d@BakaSU (35308/6)` 与管理器 `(35308/6)` 版本码一致；22 超级用户 / 16 模块正常
-- **模块加载**：`/proc/modules` 计数 694；dmesg 无 disagrees / unknown symbol / vermagic / 模块加载失败类错误；KPatch-Next 状态 active；仅有刷前已存在的 cnss Soft SKU 文件提示
-- **功能验证**：重启后默认拥塞控制实测 `bbr`；baseband_guard 在 dmesg 有活跃拦截记录；zram 支持 zstd；运行内核版本串 `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k` 与本次产物一致
-- **构建溯源**：Release `oneplus13-cn-build-261214173149` / Run `49254295297`；新门禁全绿：配置断言通过、ABI Tier 1 官方 KMI 605 符号全导出、`.rej`=0、SUSFS `v2.4.0 (c0968db1)` 硬闸通过、打包/发布成品回读通过；本次真机验证后已将主线 ABI Tier 2 候选（16,450 个导出符号，SHA `bc865566…`）入库为 `other_allowlist/abi_ref/baseline_crcs.txt`；BakaSU 上游 `ee6f4c6d`（#682）；官方源码 `e1b346b`
+- **刷写**：boot_a（当前槽位 _a）使用已修复 PATH 的 `hermes_flash_ak3.sh` 直刷，实际调用 AK3 内置 `tools/magiskboot`；ZIP SHA `f567fa73…`；HEADER_VER 4、无 ramdisk；刷写日志无 `unexpected ASN.1 DER tag`，重打包与当前 boot 的 `KERNEL_SZ` 均为 `37928880`（历史 DTB 累积已清除）；KP-N 模块 2.27 MB 安装成功；`anykernel_exit_code=0`；刷前旧 boot（2026-12-16 10:41:26 构建）已备份 123 云盘并回读校验通过（`zip_sha256 3fd69d2e…`，`boot_sha256 cac6bc2f…`）
+- **开机与配对**：一次开机成功；内核构建时间 `Wed Dec 16 12:12:02 CST 2026`；BakaSU 内核驱动 `v4.2.0-rc3-963810b7@BakaSU (35309/6)`；boot_a 回读 Image 与 AK3 内 Image 逐字节一致（SHA `310bdaf7…`）
+- **模块加载**：`/proc/modules` 702（较上一启动 694 增加 8）；此前失败的 `bluetooth`、`btqca`、`btbcm`、`btsdio`、`hci_uart`、`hidp`、`rfcomm`、`tls` 全部 Live；持久 `dmesg.log` 中 `disagrees about version` / `Failed to load module` / `Unknown symbol` / vermagic / invalid module format 共 0 条（上一启动旧日志为 42 条）；KPatch-Next 状态 active（`kpmodule: 0`，`rehook: enabled`）
+- **功能验证**：重启后默认拥塞控制实测 `bbr`；`baseband_guard` 在 LSM 初始化日志中生效；SUSFS `v2.4.0` 初始化成功；zram 压缩算法支持列表含 `zstd`；运行内核版本串 `6.6.118-android15-8-g29d86c5fc9dd-abogki428889875-4k` 与产物一致
+- **构建溯源**：Release `oneplus13-cn-build-261216121247` / Run `49715327023`；配置断言 `CONFIG_BPF_STREAM_PARSER=n` 通过；ABI Tier 1 官方 KMI 605 符号全导出、Tier 2 与刷新后基线 16,450 符号 CRC 全一致（基线 SHA `71e7d0d5…`，关闭 BPF_STREAM_PARSER 后 45 个 CRC 更新、0 缺失）；`.rej`=0；SUSFS `v2.4.0`（`c0968db1`）硬闸通过；成品回读通过；BakaSU 上游 `963810b7`；官方源码 `e1b346b`
 
 ## SukiSU-Nova 备用线（构建验证通过，未经真机验证）
 
