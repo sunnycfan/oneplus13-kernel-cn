@@ -23,12 +23,12 @@ on:
   workflow_dispatch:
     inputs:
       susfs_enable:
-        description: '是否开启susfs(内核侧susfs4oki补丁链+FinaSU内嵌SUSFS接口层+内联后端; FinaSU自身不含KPM)'
+        description: '是否开启 SUSFS（内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层 + 内联后端；FinaSU 自身不含 KPM）'
         required: true
         type: boolean
         default: true
       bbr_enable:
-        description: "是否启用bbr算法(false不额外添加并保持默认CUBIC,保留官方原生BBR;true仅加入算法;default启用BBR并设为默认)"
+        description: "是否启用 BBR 算法（false 不额外添加并保持默认 CUBIC，保留官方原生 BBR；true 仅加入算法；default 启用 BBR 并设为默认）"
         required: true
         type: choice
         default: 'default'
@@ -37,7 +37,7 @@ on:
           - 'true'
           - 'default'
       droidspaces_enable:
-        description: '是否启用Droidspaces容器支持(轻量化的完整Linux容器支持;false关闭,standard开启容器+ntsync支持,extend开启更多测试支持项)'
+        description: '是否启用 Droidspaces 容器支持（轻量化的完整 Linux 容器支持；false 关闭，standard 开启容器与 ntsync 支持，extend 开启更多测试支持项）'
         required: true
         type: choice
         default: 'extend'
@@ -51,12 +51,12 @@ on:
         type: boolean
         default: true
       baseband_guard:
-        description: '是否开启内核级基带保护(阻止一切对非用户分区的写入，有效防止格机)'
+        description: '是否开启内核级基带保护（阻止一切对非用户分区的写入，有效防止格机）'
         required: true
         type: boolean
         default: true
       ccache_update:
-        description: '更新ccache缓存(将本次编译生成的ccache缓存覆盖至仓库缓存，在更改编译配置、源码或需要刷新缓存时开启)'
+        description: '更新 ccache 缓存（将本次编译生成的 ccache 缓存覆盖至仓库缓存，在更改编译配置、源码或需要刷新缓存时开启）'
         required: true
         type: boolean
         default: false
@@ -66,12 +66,12 @@ on:
         type: boolean
         default: false
       kernel_suffix:
-        description: '内核后缀(留空默认,开头别加连字符,勿加空格等影响指令运行的保留字符)'
+        description: '内核后缀（留空默认；开头别加连字符，勿加空格等影响指令运行的保留字符）'
         required: false
         type: string
         default: ''
       publish:
-        description: '是否创建/更新 Release 并上传发布资产（关闭时只构建并保留工作流 artifact，不发布）'
+        description: '是否创建或更新 Release 并上传发布资产（关闭时只构建并保留工作流 artifact，不发布）'
         required: true
         type: boolean
         default: true
