@@ -21,6 +21,7 @@ EXPECTED_WORKFLOWS = {
     "fastbuild_6.6.118_finasu.yml",
     "fastbuild_6.6.118_nova.yml",
 }
+NOVA_REPO = "git.nya.shirkneko.top:20003/shirkneko/SukiSU"
 SHARED_CONSTANTS = (
     "CLANG_SHA256",
     "BUILD_TOOLS_SHA256",
@@ -150,6 +151,17 @@ def main():
             need('[[ "$ACTUAL_COMMIT" != "$FINASU_COMMIT" ]]' in text,
                  f"{name}: FinaSU tag 提交回读校验缺失")
         if name.endswith("_nova.yml"):
+            urls = re.findall(r'^\s*SUKISU_URL=(.*)$', text, re.M)
+            need(urls == [f'"https://{NOVA_REPO}.git"'],
+                 f"{name}: Nova Forgejo 主仓地址不符或重复")
+            need('git ls-remote "$SUKISU_URL" refs/heads/main' in text and
+                 'git clone -q "$SUKISU_URL" KernelSU' in text and
+                 '[[ "$ACTUAL_COMMIT" != "$SUKISU_COMMIT" ]]' in text,
+                 f"{name}: Nova 主仓 main 解析、完整克隆或提交回读缺失")
+            need((ROOT / "scripts/pin_nova_version.py").is_file() and
+                 'scripts/pin_nova_version.py" "$ACTUAL_COMMIT"' in text and
+                 '[[ "$KSUVER" != "$NOVA_EXPECTED_VER" ]]' in text,
+                 f"{name}: Nova 版本码未绑定锁定提交或缺少 Image 对照")
             need('grep -a -m1 -oE' in text and 'KSUVER="${KSUVER##* }"' in text,
                  f"{name}: Nova 版本码提取仍不安全")
         for ln, line in enumerate(text.splitlines(), 1):
@@ -183,7 +195,7 @@ def main():
     # 脚本/说明契约
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     need("2026-07-22" not in readme, "README 仍含旧的内核源码硬编码日期")
-    need("git.zako.shirkneko.top:20004" in readme, "README 的 Forgejo 地址缺少端口")
+    need(f"官方 Forgejo `{NOVA_REPO}`" in readme, "README 的 Nova Forgejo 主仓地址或端口不符")
     need("CONFIG_KSU_HOOK_SUSFS_INLINE" in readme, "README 缺少带 CONFIG_ 前缀的内联后端配置名")
     need("各表单只含适配参数" not in readme, "README 仍有不准确的表单描述")
     need("不依赖任何第三方构建项目" not in readme, "README 仍有绝对化第三方依赖表述")

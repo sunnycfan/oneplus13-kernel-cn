@@ -44,7 +44,7 @@
 | 内核源码 | `sunnycfan/android_kernel_common_oneplus_sm8750` | OnePlusOSS 官方源码 fork，构建前同步并锁定提交 |
 | 工具链 | `sunnycfan/sm8750-toolchain` | Android 官方 clang r510928 + build-tools，校验 SHA-256 |
 | BakaSU 主线 | `Baka-SU/BakaSU` | 跟随 main，构建时锁定提交；susfs + KPatch-Next |
-| SukiSU-Nova 备用线 | 官方 Forgejo `git.zako.shirkneko.top:20004/shirkneko/SukiSU` | 跟随 main，构建时锁定提交；管理器运行时 LKM 提供 SUSFS |
+| SukiSU-Nova 备用线 | 官方 Forgejo `git.nya.shirkneko.top:20003/shirkneko/SukiSU` | 跟随 main，构建时锁定提交；管理器运行时 LKM 提供 SUSFS |
 | FinaSU 备用线 | `LyraVoid/FinaSU` | 固定 tag（当前 `v2.0.4`）；内核侧 susfs4oki + 内嵌接口 |
 | susfs 补丁 | `sunnycfan/susfs4oki` | `oki-android15-6.6` 分支；用于 BakaSU 与 FinaSU |
 | 打包 | `sunnycfan/AnyKernel3` | 只替换 boot、带机型/Android 版本保护的 AK3 模板 |
@@ -175,6 +175,7 @@ Android GKI 内核通过 `CONFIG_MODVERSIONS` 为导出符号生成 CRC。厂商
 > 本线维护者未在一加 13 真机刷入测试。需要 SukiSU-Nova 的使用者请自行评估并承担风险。
 
 - KSU 侧：官方 Forgejo 主仓 `shirkneko/SukiSU`，跟随 `main` 并在构建时锁定提交。
+- 版本码：按锁定提交的完整 Git 历史计数，使用该提交的 `kernel/Kbuild` 基数和偏移量计算。打包前核对 `Image` 中的实值，发布前再核对官方 `manager-ci` 的版本码和提交；任一不符即停止。
 - SUSFS：由 SukiSU-Nova 管理器在运行时加载 LKM 提供；构建阶段不应用 susfs4oki 内核补丁。
 - KPM：内核内置 `CONFIG_KPM=y`，无需随包附带 `kpn.zip`，也没有 KPatch-Next 修补步骤。
 - 发布：预发布，ZIP 注释与 Release 信息标注“构建验证通过，未经真机验证”。

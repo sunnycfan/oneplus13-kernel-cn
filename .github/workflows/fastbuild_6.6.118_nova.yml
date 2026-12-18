@@ -271,8 +271,8 @@ jobs:
           set -euo pipefail
           # 进入内核工作目录
           cd kernel_workspace
-          echo "正在配置 SukiSU-Nova（官方主仓 zako Forgejo，先锁定 main 提交再检出）..."
-          SUKISU_URL="https://git.zako.shirkneko.top:20004/shirkneko/SukiSU.git"
+          echo "正在配置 SukiSU-Nova（官方 Forgejo 主仓，先锁定 main 提交再检出）..."
+          SUKISU_URL="https://git.nya.shirkneko.top:20003/shirkneko/SukiSU.git"
           SUKISU_COMMIT=""
           for ATTEMPT in 1 2 3; do
             if SUKISU_LINE="$(git ls-remote "$SUKISU_URL" refs/heads/main 2>/dev/null)"; then
@@ -311,11 +311,11 @@ jobs:
           git log -1 --format='SukiSU-Nova 源码提交: %H (%ad)' --date=short
           echo "KSU_COMMIT=$ACTUAL_COMMIT" >> "$GITHUB_ENV"
           echo "ksucommit=$ACTUAL_COMMIT" >> "$GITHUB_OUTPUT"
-          # 版本码来源修正：官方 Kbuild 硬编码从 GitHub 镜像 API 取 main 提交数；
-          # 改用主仓后必须切回本地 git 计数，否则版本码会永远停留在镜像的 30007
-          sed -i 's/^GITHUB_COMMITS.*/GITHUB_COMMITS :=/' kernel/Kbuild
-          sed -i 's/^KSU_GITHUB_VER.*/KSU_GITHUB_VER :=/' kernel/Kbuild
-          echo "已切换版本码来源：主仓本地 git 计数（官方公式 30000+提交数-4001）"
+          # 使用锁定提交的完整历史和官方 Kbuild 公式，避免编译期间 main 移动。
+          NOVA_EXPECTED_VER="$(python3 "$GITHUB_WORKSPACE/scripts/pin_nova_version.py" "$ACTUAL_COMMIT")"
+          [[ "$NOVA_EXPECTED_VER" =~ ^[0-9]+$ ]] || exit 1
+          echo "NOVA_EXPECTED_VER=$NOVA_EXPECTED_VER" >> "$GITHUB_ENV"
+          echo "Nova 锁定提交对应的预期版本码: $NOVA_EXPECTED_VER"
           cd ..
           # 复刻官方 setup.sh 的集成动作（符号链接 + Makefile/Kconfig 条目）
           DRIVER_DIR="common/drivers"
@@ -776,6 +776,10 @@ jobs:
           KSUVER="${KSUVER##* }"
           if [[ ! "$KSUVER" =~ ^[0-9]+$ ]] || (( KSUVER < 30000 )); then
             echo "❌ 无法从 Image 提取有效内核版本码: ${KSUVER:-空}"
+            exit 1
+          fi
+          if [[ "$KSUVER" != "$NOVA_EXPECTED_VER" ]]; then
+            echo "::error::Nova 版本码不符：锁定提交预期 $NOVA_EXPECTED_VER，Image 实际 $KSUVER"
             exit 1
           fi
           echo "内核版本码: $KSUVER"
