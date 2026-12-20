@@ -45,7 +45,7 @@
 | 工具链 | `sunnycfan/sm8750-toolchain` | Android 官方 clang r510928 + build-tools，校验 SHA-256 |
 | BakaSU 主线 | `Baka-SU/BakaSU` | 跟随 main，构建时锁定提交；susfs + KPatch-Next |
 | SukiSU-Nova 备用线 | 官方 Forgejo `git.nya.shirkneko.top:20003/shirkneko/SukiSU` | 跟随 main，构建时锁定提交；管理器运行时 LKM 提供 SUSFS |
-| FinaSU 备用线 | `LyraVoid/FinaSU` | 固定 tag（当前 `v2.0.4`）；内核侧 susfs4oki + 内嵌接口 |
+| FinaSU 备用线 | `LyraVoid/FinaSU` | 固定 tag（当前 `v2.0.6`）；内核侧 susfs4oki + 内嵌接口 |
 | susfs 补丁 | `sunnycfan/susfs4oki` | `oki-android15-6.6` 分支；用于 BakaSU 与 FinaSU |
 | 打包 | `sunnycfan/AnyKernel3` | 只替换 boot、带机型/Android 版本保护的 AK3 模板 |
 | 基带保护 | `sunnycfan/Baseband-guard` | LSM 级写入保护 |
@@ -185,7 +185,7 @@ Android GKI 内核通过 `CONFIG_MODVERSIONS` 为导出符号生成 CRC。厂商
 
 > 本线维护者未在一加 13 真机刷入测试。需要 FinaSU 的使用者请自行评估并承担风险。
 
-- KSU 侧：`LyraVoid/FinaSU`，固定 tag（当前 `v2.0.4`），不自动跟随上游滚动版本；升级需先审查内核侧变更。
+- KSU 侧：`LyraVoid/FinaSU`，固定 tag（当前 `v2.0.6`），不自动跟随上游滚动版本；升级需先审查内核侧变更。
 - SUSFS：内核侧 susfs4oki 补丁链 + FinaSU 内嵌 SUSFS 接口层，启用内联后端（`CONFIG_KSU_HOOK_SUSFS_INLINE`）。
 - KPM：FinaSU 自身不含 KPM，本线不提供。
 - 发布：预发布，ZIP 注释与 Release 信息标注“构建验证通过，未经真机验证”。
